@@ -171,8 +171,8 @@ static Future<void> initializeTheme() async {
       enableLoader: true, // Set to false to disable loading overlay globally
       enableErrorOverlay: false, // Set to false to disable error overlay globally
       enableSuccessOverlay: false, // Set to false to disable success overlay globally
-      enableErrorLogger: true, // Enable error logging (shows errors with red color)
-      enableResponseLogger: true, // Enable response logging (shows successful responses with green color)
+      enableErrorLogger: kDebugMode, // Enable error logging only in debug mode
+      enableResponseLogger: kDebugMode, // Enable response logging only in debug mode (reduces log clutter)
     );
     
     // Verify logger is enabled (for debugging)

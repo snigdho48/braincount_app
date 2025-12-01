@@ -97,13 +97,13 @@ class TaskCard extends StatelessWidget {
                       fontSize: Responsive.fontSize(12),
                     ),
                   ),
-                  Text(
-                    'View: ${task.views}',
-                    style: TextStyle(
-                      color: AppColors.secondaryText,
-                      fontSize: Responsive.fontSize(12),
-                    ),
-                  ),
+                  // Text(
+                  //   'View: ${task.views}',
+                  //   style: TextStyle(
+                  //     color: AppColors.secondaryText,
+                  //     fontSize: Responsive.fontSize(12),
+                  //   ),
+                  // ),
                 ],
               ),
             ),

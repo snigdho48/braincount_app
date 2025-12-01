@@ -19,6 +19,16 @@ class TaskModel {
   final String? mediumStatus;
   final String? communicationStatus;
   final String? overallStatus;
+  
+  // Submission images (base64 data URLs)
+  final String? frontImageUrl;
+  final String? leftImageUrl;
+  final String? rightImageUrl;
+  final String? closeImageUrl;
+  
+  // Billboard location coordinates
+  final String? latitude;
+  final String? longitude;
 
   TaskModel({
     required this.id,
@@ -39,6 +49,12 @@ class TaskModel {
     this.mediumStatus,
     this.communicationStatus,
     this.overallStatus,
+    this.frontImageUrl,
+    this.leftImageUrl,
+    this.rightImageUrl,
+    this.closeImageUrl,
+    this.latitude,
+    this.longitude,
   });
 
   factory TaskModel.fromJson(Map<String, dynamic> json) {
@@ -58,6 +74,8 @@ class TaskModel {
     
     // Extract submission data if available
     final submission = json['submission'] as Map<String, dynamic>?;
+    // Extract billboard data if available
+    final billboard = json['billboard'] as Map<String, dynamic>?;
 
     return TaskModel(
       id: json['id'] ?? '',
@@ -69,16 +87,24 @@ class TaskModel {
       status: json['status'] ?? 'pending',
       deadline: parseDate(json['deadline']),
       views: json['views'] ?? 0,
-      submissionStatus: json['submission_status'] ?? json['submitted_status'] ?? json['payment_status'],
-      submittedStatus: json['submitted_status'] ?? json['submission_status'] ?? json['payment_status'],
-      submittedAt: parseDate(json['submitted_at']),
-      isSubmitted: json['is_submitted'] ?? false,
+      submissionStatus: json['submission_status'] ?? json['submitted_status'] ?? json['payment_status'] ?? submission?['approval_status'],
+      submittedStatus: json['submitted_status'] ?? json['submission_status'] ?? json['payment_status'] ?? submission?['approval_status'],
+      submittedAt: parseDate(json['submitted_at']) ?? parseDate(submission?['submitted_at']),
+      isSubmitted: (json['is_submitted'] ?? false) || (submission != null && submission['submitted_at'] != null),
       // Status fields from submission
       colourStatus: submission?['colour_status'],
       structureStatus: submission?['structure_status'],
       mediumStatus: submission?['medium_status'],
       communicationStatus: submission?['communication_status'],
       overallStatus: submission?['overall_status'],
+      // Submission images
+      frontImageUrl: submission?['front_image_url'],
+      leftImageUrl: submission?['left_image_url'],
+      rightImageUrl: submission?['right_image_url'],
+      closeImageUrl: submission?['close_image_url'],
+      // Billboard coordinates
+      latitude: billboard?['latitude'],
+      longitude: billboard?['longitude'],
     );
   }
 

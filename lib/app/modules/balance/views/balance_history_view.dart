@@ -362,16 +362,21 @@ class BalanceHistoryView extends GetView<BalanceHistoryController> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '${index + 1}. ${transaction.title}',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 16 * scale,
-                    color: AppColors.primaryText,
-                    letterSpacing: 0.32 * scale,
-                    height: 1.25,
+                Expanded(
+                  child: Text(
+                    '${index + 1}. ${transaction.title}',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 16 * scale,
+                      color: AppColors.primaryText,
+                      letterSpacing: 0.32 * scale,
+                      height: 1.25,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
                   ),
                 ),
+                SizedBox(width: 8 * scale), // Add spacing between title and amount
                 RichText(
                   text: TextSpan(
                     children: [

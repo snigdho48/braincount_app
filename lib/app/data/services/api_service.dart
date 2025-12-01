@@ -594,8 +594,11 @@ class ApiService {
 
       return result.fold(
         (data) {
-          // Extract user ID from token if available
-          String userId = '1';
+          // Get user ID from backend response (preferred) or extract from token
+          String userId = data['user_id']?.toString() ?? '1';
+          
+          // If user_id not in response, try to extract from token
+          if (userId == '1') {
           try {
             final token = data['token'] ?? '';
             if (token.isNotEmpty) {
@@ -633,6 +636,7 @@ class ApiService {
             }
           } catch (e) {
             // If token parsing fails, use default
+            }
           }
           
           // Transform backend response to match Flutter app's expected format

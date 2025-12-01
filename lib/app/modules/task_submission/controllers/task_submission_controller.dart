@@ -6,6 +6,8 @@ import '../../../data/services/camera_service.dart';
 import '../../../data/services/api_service.dart';
 import '../../../widgets/error_modal.dart';
 import '../../../widgets/success_modal.dart';
+import '../../tasks/controllers/task_list_controller.dart';
+import '../../dashboard/controllers/dashboard_controller.dart';
 
 class TaskSubmissionController extends GetxController {
   final task = Rxn<TaskModel>();
@@ -139,13 +141,38 @@ class TaskSubmissionController extends GetxController {
       final response = await ApiService.submitTask(submission);
 
       if (response['success'] == true) {
+        // Update task list controller if it exists
+        if (Get.isRegistered<TaskListController>()) {
+          try {
+            final taskListController = Get.find<TaskListController>();
+            // Switch to submitted tab
+            taskListController.selectedFilter.value = 'submitted';
+            // Refresh task list to show the submitted task
+            await taskListController.loadTasks(reset: true);
+          } catch (e) {
+            // Error updating task list, continue anyway
+            print('Error updating task list: $e');
+          }
+        }
+        
+        // Update dashboard controller if it exists
+        if (Get.isRegistered<DashboardController>()) {
+          try {
+            final dashboardController = Get.find<DashboardController>();
+            await dashboardController.loadDashboardData();
+          } catch (e) {
+            // Error updating dashboard, continue anyway
+            print('Error updating dashboard: $e');
+          }
+        }
+        
         SuccessModal.show(
           Get.context!,
           title: 'Success!',
           message: 'Task submitted successfully',
           onPressed: () {
             Get.back(); // Close modal
-            Get.back(); // Go back to previous screen
+            Get.back(); // Go back to previous screen (task list with submitted filter)
           },
         );
       } else {

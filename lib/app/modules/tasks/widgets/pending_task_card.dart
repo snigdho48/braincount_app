@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/theme/app_colors.dart';
@@ -109,42 +111,11 @@ class PendingTaskCard extends StatelessWidget {
                                 ),
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(Responsive.sp(6)),
-                                  child: task.imageUrl.isNotEmpty && task.imageUrl.startsWith('data:image')
-                                      ? Image.network(
-                                          task.imageUrl,
-                                          width: Responsive.sp(66),
-                                          height: Responsive.sp(42),
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (context, error, stackTrace) {
-                                            return Image.asset(
-                                              'assets/figma_exports/50f61fdb67813faee19ba296bbb09fda88e00dfd.png',
-                                              width: Responsive.sp(66),
-                                              height: Responsive.sp(42),
-                                              fit: BoxFit.cover,
-                                            );
-                                          },
-                                        )
-                                      : task.imageUrl.isNotEmpty
-                                          ? Image.network(
-                                              task.imageUrl,
-                                              width: Responsive.sp(66),
-                                              height: Responsive.sp(42),
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (context, error, stackTrace) {
-                                                return Image.asset(
-                                                  'assets/figma_exports/50f61fdb67813faee19ba296bbb09fda88e00dfd.png',
-                                                  width: Responsive.sp(66),
-                                                  height: Responsive.sp(42),
-                                                  fit: BoxFit.cover,
-                                                );
-                                              },
-                                            )
-                                          : Image.asset(
-                                              'assets/figma_exports/50f61fdb67813faee19ba296bbb09fda88e00dfd.png',
-                                              width: Responsive.sp(66),
-                                              height: Responsive.sp(42),
-                                              fit: BoxFit.cover,
-                                            ),
+                                  child: _buildTaskImage(
+                                    task.imageUrl,
+                                    width: Responsive.sp(66),
+                                    height: Responsive.sp(42),
+                                  ),
                                 ),
                               ),
                               
@@ -318,6 +289,73 @@ class PendingTaskCard extends StatelessWidget {
           _buildExpiryBadge(),
         ],
       ),
+    );
+  }
+
+  // Helper function to decode base64 from data URL
+  Uint8List? _decodeBase64Image(String dataUrl) {
+    try {
+      if (dataUrl.isEmpty || !dataUrl.startsWith('data:image')) {
+        return null;
+      }
+      
+      // Extract base64 part after comma (format: data:image/jpeg;base64,<base64_string>)
+      String base64String;
+      if (dataUrl.contains(',')) {
+        base64String = dataUrl.substring(dataUrl.indexOf(',') + 1);
+      } else {
+        base64String = dataUrl.replaceFirst(RegExp(r'data:image/[^;]+;base64,'), '');
+      }
+      
+      base64String = base64String.trim();
+      return base64Decode(base64String);
+    } catch (e) {
+      debugPrint('Error decoding base64 image: $e');
+      return null;
+    }
+  }
+
+  Widget _buildTaskImage(String imageUrl, {required double width, required double height}) {
+    if (imageUrl.isNotEmpty && imageUrl.startsWith('data:image')) {
+      final imageBytes = _decodeBase64Image(imageUrl);
+      if (imageBytes != null) {
+        return Image.memory(
+          imageBytes,
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) {
+            return Image.asset(
+              'assets/figma_exports/50f61fdb67813faee19ba296bbb09fda88e00dfd.png',
+              width: width,
+              height: height,
+              fit: BoxFit.cover,
+            );
+          },
+        );
+      }
+    } else if (imageUrl.isNotEmpty) {
+      return Image.network(
+        imageUrl,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return Image.asset(
+            'assets/figma_exports/50f61fdb67813faee19ba296bbb09fda88e00dfd.png',
+            width: width,
+            height: height,
+            fit: BoxFit.cover,
+          );
+        },
+      );
+    }
+    
+    return Image.asset(
+      'assets/figma_exports/50f61fdb67813faee19ba296bbb09fda88e00dfd.png',
+      width: width,
+      height: height,
+      fit: BoxFit.cover,
     );
   }
 
