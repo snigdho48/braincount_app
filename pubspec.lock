@@ -659,10 +659,9 @@ packages:
   one_request:
     dependency: "direct main"
     description:
-      name: one_request
-      sha256: "8b11e06f8ae8c86a8027a42263dbe362a34ec84a4246c4fe5a0669c738e01fcd"
-      url: "https://pub.dev"
-    source: hosted
+      path: one_request
+      relative: true
+    source: path
     version: "2.2.0"
   path:
     dependency: transitive

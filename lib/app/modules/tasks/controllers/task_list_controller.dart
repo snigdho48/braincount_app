@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../../data/models/task_model.dart';
 import '../../../data/services/api_service.dart';
 import '../../../routes/app_routes.dart';
+import '../../dashboard/controllers/dashboard_controller.dart';
 
 class TaskListController extends GetxController {
   final tasks = <TaskModel>[].obs;
@@ -394,8 +395,25 @@ class TaskListController extends GetxController {
         // Change filter to 'accepted' to show the accepted task
         selectedFilter.value = 'accepted';
         
+        // Small delay to allow backend to process the change
+        await Future.delayed(const Duration(milliseconds: 300));
+        
         // Refresh task list to get updated status
         await loadTasks();
+        
+        // Also refresh dashboard controller if it exists
+        if (Get.isRegistered<DashboardController>()) {
+          try {
+            final dashboardController = Get.find<DashboardController>();
+            // Switch to 'all' filter to show the newly accepted task
+            if (dashboardController.selectedFilter.value == 'pending') {
+              dashboardController.selectedFilter.value = 'all';
+            }
+            await dashboardController.loadDashboardData();
+          } catch (e) {
+            // Error updating dashboard, continue anyway
+          }
+        }
         
         Get.snackbar(
           'Task Accepted',
@@ -440,8 +458,22 @@ class TaskListController extends GetxController {
           selectedFilter.value = 'all';
         }
         
+        // Small delay to allow backend to process the change
+        await Future.delayed(const Duration(milliseconds: 300));
+        
         // Refresh task list to get updated status
         await loadTasks();
+        
+        // Also refresh dashboard controller if it exists
+        if (Get.isRegistered<DashboardController>()) {
+          try {
+            final dashboardController = Get.find<DashboardController>();
+            // Refresh dashboard to remove rejected task from view
+            await dashboardController.loadDashboardData();
+          } catch (e) {
+            // Error updating dashboard, continue anyway
+          }
+        }
         
         Get.snackbar(
           'Task Rejected',

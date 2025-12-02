@@ -1,7 +1,9 @@
 import 'package:braincount/app/data/services/theme_service.dart';
+import 'package:braincount/app/widgets/brain_loader.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:get/get.dart';
 import 'package:one_request/one_request.dart';
 import '../../data/services/storage_service.dart';
@@ -68,7 +70,7 @@ class AppConfig {
       baseUrl: baseUrl,
       headers: headers,
       enableLogger: overlaySettings['logger'] ?? true, // Preserve logger setting
-      enableLoader: overlaySettings['loader'],
+      enableLoader: true,
       enableErrorOverlay: overlaySettings['errorOverlay'],
       enableSuccessOverlay: overlaySettings['successOverlay'],
     );
@@ -136,19 +138,35 @@ static Future<void> initializeTheme() async {
   }
   static void _configureOneRequest() {
     // Configure loading UI with BrainCount theme
-    OneRequest.loadingconfig(
-      backgroundColor: const Color(0xFF1A0B2E).withOpacity(0.9),
-      indicator: const CircularProgressIndicator(
-        color: Color(0xFF8B5CF6),
-        strokeWidth: 3,
+    // Use custom builder to include status text inside BrainLoaderIndicator
+    LoadingStuff.setCustomBuilders(
+      loadingBuilder: (context, status) => BrainLoaderIndicator(
+        message: status, // Include status text inside the widget
       ),
-      indicatorColor: const Color(0xFF8B5CF6),
-      progressColor: const Color(0xFF8B5CF6),
-      textColor: Colors.white,
+    );
+    
+    OneRequest.loadingconfig(
+      backgroundColor: Colors.transparent, // Transparent background - no colored box
+      indicator: const BrainLoaderIndicator(), // Fallback if customBuilder not used
+      indicatorColor: Colors.transparent,
+      progressColor: Colors.transparent,
+      textColor: Colors.transparent, // Hide status text by making it transparent
+      radius: 0.0, // No rounded corners
+      fontSize: 0.0, // Hide font size
+      indicatorSize: 100.0, // Match your BrainLoader size
+      contentPadding: EdgeInsets.zero, // No padding around indicator
+      maskType: EasyLoadingMaskType.black, // Black overlay background
+      maskColor: Colors.transparent, // Semi-transparent overlay
       success: const Icon(Icons.check_circle, color: Color(0xFF10B981), size: 32),
       error: const Icon(Icons.error, color: Color(0xFFEF4444), size: 32),
       info: const Icon(Icons.info, color: Color(0xFF3B82F6), size: 32),
     );
+    
+    // Additional EasyLoading configuration to ensure status text is hidden
+    // and background is fully transparent
+    EasyLoading.instance
+      ..textPadding = EdgeInsets.zero // Remove text padding
+      ..textStyle = const TextStyle(fontSize: 0, height: 0); // Hide text by making it 0 size
 
     // Set global base URL and initial headers (without auth token)
     // Auth token will be added via updateAuthHeaders() after login

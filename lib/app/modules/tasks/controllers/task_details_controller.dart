@@ -58,6 +58,9 @@ class TaskDetailsController extends GetxController {
       final response = await ApiService.acceptTask(task.value!.id);
       
       if (response['success'] == true) {
+        // Small delay to allow backend to process the change
+        await Future.delayed(const Duration(milliseconds: 300));
+        
         // Reload task details to get updated status
         await loadTaskDetails();
         
@@ -79,7 +82,11 @@ class TaskDetailsController extends GetxController {
         if (Get.isRegistered<DashboardController>()) {
           try {
             final dashboardController = Get.find<DashboardController>();
-            dashboardController.selectedFilter.value = 'accepted';
+            // Refresh dashboard data - keep current filter or switch to 'all' to show all tasks
+            if (dashboardController.selectedFilter.value == 'pending') {
+              // If viewing pending, switch to 'all' to show the newly accepted task
+              dashboardController.selectedFilter.value = 'all';
+            }
             await dashboardController.loadDashboardData();
           } catch (e) {
             // Error updating dashboard, continue anyway
@@ -130,6 +137,9 @@ class TaskDetailsController extends GetxController {
       final response = await ApiService.rejectTask(task.value!.id);
       
       if (response['success'] == true) {
+        // Small delay to allow backend to process the change
+        await Future.delayed(const Duration(milliseconds: 300));
+        
         // Update task list controller if it exists
         if (Get.isRegistered<TaskListController>()) {
           try {
@@ -148,10 +158,8 @@ class TaskDetailsController extends GetxController {
         if (Get.isRegistered<DashboardController>()) {
           try {
             final dashboardController = Get.find<DashboardController>();
-            // If currently viewing pending tasks, switch to 'all'
-            if (dashboardController.selectedFilter.value == 'pending') {
-              dashboardController.selectedFilter.value = 'all';
-            }
+            // Refresh dashboard data to remove rejected task from view
+            // Keep current filter, but if it was 'pending', the task will be filtered out automatically
             await dashboardController.loadDashboardData();
           } catch (e) {
             // Error updating dashboard, continue anyway

@@ -7,6 +7,7 @@ import '../../../data/services/storage_service.dart';
 import '../../../data/services/api_service.dart';
 import '../../../routes/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../tasks/controllers/task_list_controller.dart';
 
 class DashboardController extends GetxController {
   final currentUser = Rxn<UserModel>();
@@ -66,12 +67,12 @@ class DashboardController extends GetxController {
           .toList();
       
       // Always use all tasks from API for better filtering
-      // The stats recentTasks might be limited, so we use all tasks
-      recentTasks.value = tasksList;
+      // Create a new list to ensure reactive update
+      recentTasks.value = List.from(tasksList);
       
       // If no tasks from API, try to use recent tasks from stats as fallback
       if (recentTasks.isEmpty && statsData.recentTasks != null && statsData.recentTasks!.isNotEmpty) {
-        recentTasks.value = statsData.recentTasks!;
+        recentTasks.value = List.from(statsData.recentTasks!);
       }
       
       // Get latest 2 pending tasks for 3D view
@@ -176,11 +177,27 @@ class DashboardController extends GetxController {
       if (response['success'] == true) {
         closeZoomedTask();
         
-        // Change filter to 'accepted' to show the accepted task
-        selectedFilter.value = 'accepted';
+        // Change filter to 'all' to show all tasks including the newly accepted one
+        // Or keep current filter if it's 'all' or 'accepted'
+        if (selectedFilter.value == 'pending') {
+          selectedFilter.value = 'all';
+        }
+        
+        // Small delay to allow backend to process the change
+        await Future.delayed(const Duration(milliseconds: 300));
         
         // Refresh dashboard data (API will return updated status)
         await loadDashboardData();
+        
+        // Also refresh task list controller if it exists
+        if (Get.isRegistered<TaskListController>()) {
+          try {
+            final taskListController = Get.find<TaskListController>();
+            await taskListController.loadTasks(reset: true);
+          } catch (e) {
+            // Error updating task list, continue anyway
+          }
+        }
         
         Get.snackbar(
           'Task Accepted',
@@ -224,8 +241,21 @@ class DashboardController extends GetxController {
         // Change filter to 'all' to show remaining tasks (rejected tasks are filtered out)
         selectedFilter.value = 'all';
         
+        // Small delay to allow backend to process the change
+        await Future.delayed(const Duration(milliseconds: 300));
+        
         // Refresh dashboard data
         await loadDashboardData();
+        
+        // Also refresh task list controller if it exists
+        if (Get.isRegistered<TaskListController>()) {
+          try {
+            final taskListController = Get.find<TaskListController>();
+            await taskListController.loadTasks(reset: true);
+          } catch (e) {
+            // Error updating task list, continue anyway
+          }
+        }
         
         Get.snackbar(
           'Task Rejected',

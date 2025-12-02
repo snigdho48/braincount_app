@@ -19,7 +19,7 @@ class ApiService {
         url: '/auth/login/',
         method: RequestType.POST,
         body: {'username': email, 'password': password},
-        loader: true,
+        loader: false,
         maxRetries: 2,
         retryDelay: const Duration(seconds: 1),
       );
@@ -121,7 +121,7 @@ class ApiService {
           'phone_number': '',
           'address': '',
         },
-        loader: true,
+        loader: false,
       );
 
       return result.fold(
@@ -190,7 +190,7 @@ class ApiService {
         url: '/mobile/dashboard/stats/',
         method: RequestType.GET,
         maxRedirects: 5,
-        loader: true,
+        loader: false,
       );
 
       return result.fold(
@@ -239,7 +239,7 @@ class ApiService {
         url: '/mobile/tasks/$taskId/details/',
         method: RequestType.GET,
         maxRedirects: 5,
-        loader: true,
+        loader: false,
       );
 
       return result.fold(
@@ -345,7 +345,7 @@ class ApiService {
         url: '/mobile/tasks/$taskId/accept/',
         method: RequestType.POST,
         maxRedirects: 5,
-        loader: true,
+        loader: false,
       );
 
       return result.fold(
@@ -380,7 +380,7 @@ class ApiService {
         url: '/mobile/tasks/$taskId/reject/',
         method: RequestType.POST,
         maxRedirects: 5,
-        loader: true,
+        loader: false,
       );
 
       return result.fold(
@@ -458,7 +458,7 @@ class ApiService {
           if (submission.communicationStatus != null) 'communication_status': submission.communicationStatus,
         },
         maxRedirects: 5,
-        loader: true,
+        loader: false,
       );
 
       return result.fold(
@@ -493,7 +493,7 @@ class ApiService {
         url: '/mobile/balance/history/',
         method: RequestType.GET,
         maxRedirects: 5,
-        loader: true,
+        loader: false,
       );
 
       return result.fold(
@@ -560,7 +560,7 @@ class ApiService {
           'notes': details.toString(), // Can be customized
         },
         maxRedirects: 5,
-        loader: true,
+        loader: false,
       );
 
       return result.fold(
@@ -587,7 +587,7 @@ class ApiService {
         url: '/auth/google-signin/',
         method: RequestType.POST,
         body: {'id_token': googleToken},
-        loader: true,
+        loader: false,
         maxRetries: 2,
         retryDelay: const Duration(seconds: 1),
       );

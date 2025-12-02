@@ -4,7 +4,6 @@ import 'package:get/get.dart';
 import '../controllers/dashboard_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../widgets/user_header.dart';
-import '../../../widgets/brain_loader.dart';
 import '../../../routes/app_routes.dart';
 import '../../tasks/widgets/submitted_task_card.dart';
 import '../../tasks/widgets/pending_task_card.dart';
@@ -32,7 +31,7 @@ class DashboardView extends GetView<DashboardController> {
         child: SafeArea(
           child: Obx(() {
             if (controller.isLoading.value && controller.stats.value == null) {
-              return const BrainLoader(message: 'Loading dashboard...');
+                  return Container(); // Maintain layout structure while global loader shows
             }
 
             return SingleChildScrollView(
@@ -793,14 +792,7 @@ class DashboardView extends GetView<DashboardController> {
     return Obx(() {
       // Show loading state if data is being loaded
       if (controller.isLoading.value && controller.recentTasks.isEmpty) {
-        return Padding(
-          padding: EdgeInsets.all(40 * scale),
-          child: Center(
-            child: CircularProgressIndicator(
-              color: AppColors.info,
-            ),
-          ),
-        );
+                  return const SizedBox.shrink();
       }
       
       final tasks = controller.filteredRecentTasks.take(3).toList();

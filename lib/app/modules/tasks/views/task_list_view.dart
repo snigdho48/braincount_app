@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 import '../controllers/task_list_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/responsive.dart';
-import '../../../widgets/brain_loader.dart';
 import '../widgets/task_filter_modal.dart';
 import '../widgets/submitted_task_card.dart';
 import '../widgets/pending_task_card.dart';
@@ -475,7 +474,7 @@ class _TaskListViewState extends State<TaskListView> {
         ),
         child: Obx(() {
         if (controller.isLoading.value) {
-          return const Center(child: BrainLoader(message: 'Loading tasks...'));
+            return Container(); // Maintain layout structure while global loader shows
         }
 
         if (controller.filteredTasks.isEmpty) {

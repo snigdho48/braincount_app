@@ -155,39 +155,45 @@ class BalanceHistoryView extends GetView<BalanceHistoryController> {
            ],
             ),
             Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    // History Section (Collapsible)
-                    _buildCollapsibleSection(
-                      title: 'History:',
-                      isExpanded: controller.isHistoryExpanded,
-                      onToggle: controller.toggleHistory,
-                      scale: scale,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16 * scale),
-                        child: _buildStatsSection(scale),
+              child: Obx(() {
+                if (controller.isLoading.value) {
+                  return Container(); // Maintain layout structure while global loader shows
+                }
+                
+                return SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      // History Section (Collapsible)
+                      _buildCollapsibleSection(
+                        title: 'History:',
+                        isExpanded: controller.isHistoryExpanded,
+                        onToggle: controller.toggleHistory,
+                        scale: scale,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16 * scale),
+                          child: _buildStatsSection(scale),
+                        ),
                       ),
-                    ),
 
-                    SizedBox(height: 30 * scale),
+                      SizedBox(height: 30 * scale),
 
-                    // Withdraw History Section (Collapsible)
-                    _buildCollapsibleSection(
-                      title: 'Withdraw History:',
-                      isExpanded: controller.isWithdrawHistoryExpanded,
-                      onToggle: controller.toggleWithdrawHistory,
-                      scale: scale,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16 * scale),
-                        child: _buildWithdrawHistoryList(scale),
+                      // Withdraw History Section (Collapsible)
+                      _buildCollapsibleSection(
+                        title: 'Withdraw History:',
+                        isExpanded: controller.isWithdrawHistoryExpanded,
+                        onToggle: controller.toggleWithdrawHistory,
+                        scale: scale,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16 * scale),
+                          child: _buildWithdrawHistoryList(scale),
+                        ),
                       ),
-                    ),
 
-                    SizedBox(height: 100 * scale + MediaQuery.of(context).padding.bottom),  // Bottom nav + device nav
-                  ],
-                ),
-              ),
+                      SizedBox(height: 100 * scale + MediaQuery.of(context).padding.bottom),  // Bottom nav + device nav
+                    ],
+                  ),
+                );
+              }),
             )
           ],
         ),

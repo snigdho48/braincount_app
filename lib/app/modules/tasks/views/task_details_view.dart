@@ -31,6 +31,10 @@ class TaskDetailsView extends GetView<TaskDetailsController> {
               // Content
               Expanded(
                 child: Obx(() {
+                  if (controller.isLoading.value && controller.task.value == null) {
+                    return Container(); // Maintain layout structure while global loader shows
+                  }
+                  
                   final task = controller.task.value;
                   if (task == null) {
                     return  Center(
