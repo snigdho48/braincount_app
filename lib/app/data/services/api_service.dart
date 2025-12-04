@@ -79,6 +79,7 @@ class ApiService {
               'name': data['username'] ?? 'User',
               'email': data['email'] ?? email,
               'user_id': userId,
+              'phone': data['phone'],
               'balance': 0.0, // Will be fetched from dashboard
             },
           };
@@ -175,6 +176,40 @@ class ApiService {
     return {'success': true, 'message': 'Password reset successful'};
   }
 
+  static Future<Map<String, dynamic>> changePassword(
+    String oldPassword,
+    String newPassword,
+  ) async {
+    try {
+      final result = await _request.send<Map<String, dynamic>>(
+        url: '/auth/users/change-password/',
+        method: RequestType.POST,
+        body: {
+          'old_password': oldPassword,
+          'new_password': newPassword,
+        },
+        loader: true,
+        maxRetries: 2,
+        retryDelay: const Duration(seconds: 1),
+      );
+
+      return result.fold(
+        (data) => data,
+        (error) {
+          String errorMsg = 'Failed to change password';
+          if (error is String && error.isNotEmpty) {
+            errorMsg = error;
+          } else {
+            errorMsg = error.toString();
+          }
+          throw Exception(errorMsg);
+        },
+      );
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   // Dashboard APIs
   static Future<DashboardStatsModel> getDashboardStats() async {
     try {
@@ -221,6 +256,45 @@ class ApiService {
       );
     } catch (e) {
       rethrow;
+    }
+  }
+
+  // Get Recent Tasks for Dashboard
+  static Future<List<TaskModel>> getDashboardRecentTasks() async {
+    try {
+      final token = await StorageService.getToken();
+      if (token == null || token.isEmpty) {
+        throw Exception('Not authenticated. Please login again.');
+      }
+      
+      // Ensure global headers are updated with current token
+      AppConfig.updateAuthHeaders(token);
+      
+      final result = await _request.send<Map<String, dynamic>>(
+        url: '/mobile/dashboard/recent-tasks/',
+        method: RequestType.GET,
+        maxRedirects: 5,
+        loader: false,
+      );
+
+      return result.fold(
+        (data) {
+          final recentTasks = data['recent_tasks'] as List?;
+          if (recentTasks != null) {
+            return recentTasks
+                .map((task) => TaskModel.fromJson(task as Map<String, dynamic>))
+                .toList();
+          }
+          return <TaskModel>[];
+        },
+        (error) {
+          // Silently return empty list on error
+          return <TaskModel>[];
+        },
+      );
+    } catch (e) {
+      // Return empty list on error
+      return <TaskModel>[];
     }
   }
 
@@ -276,6 +350,7 @@ class ApiService {
     String status = 'all',
     int page = 1,
     int pageSize = 10,
+    bool showLoader = true,
   }) async {
     try {
       final token = await StorageService.getToken();
@@ -295,7 +370,7 @@ class ApiService {
           'page_size': pageSize.toString(),
         },
         maxRedirects: 5,
-        loader: page == 1, // Only show loader on first page
+        loader: showLoader && page == 1, // Only show loader on first page if requested
       );
 
       return result.fold(

@@ -427,7 +427,7 @@ class DashboardView extends GetView<DashboardController> {
               'assets/figma_exports/1675285846cd7b5e8d301751b7fad513321145d8.png',
             ),
             _buildBalanceCard(
-              controller.currentUser.value?.balance.toStringAsFixed(0) ?? '12,000',
+              (stats?.balance ?? controller.currentUser.value?.balance ?? 0).toStringAsFixed(0),
               scale,
             ),
           ],
@@ -880,13 +880,12 @@ class DashboardView extends GetView<DashboardController> {
     
     if (task.isAccepted) {
       return Obx(() {
-        final taskListController = Get.find<TaskListController>();
         return AcceptedTaskCard(
           task: task,
           index: index,
           onDetails: () => controller.goToTaskDetails(task),
-          onSubmit: () => taskListController.goToSubmission(task),
-          isLoading: taskListController.checkingLocationForTaskId.value == task.id,
+          onSubmit: () => controller.goToSubmission(task),
+          isLoading: controller.checkingLocationForTaskId.value == task.id,
         );
       });
     }

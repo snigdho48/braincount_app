@@ -80,15 +80,6 @@ class UserHeader extends StatelessWidget {
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
-                          Text(
-                            'User ID: $userId',
-                            style: TextStyle(
-                              fontFamily: 'Satoshi',
-                              fontSize: 10 * scale,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.secondaryText,
-                            ),
-                          ),
                         ],
                       ),
                     ),

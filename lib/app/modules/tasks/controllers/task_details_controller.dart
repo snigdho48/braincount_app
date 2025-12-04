@@ -91,7 +91,7 @@ class TaskDetailsController extends GetxController {
               // If viewing pending, switch to 'all' to show the newly accepted task
               dashboardController.selectedFilter.value = 'all';
             }
-            await dashboardController.loadDashboardData();
+            await dashboardController.refreshDashboardSilently();
           } catch (e) {
             // Error updating dashboard, continue anyway
           }
@@ -164,7 +164,7 @@ class TaskDetailsController extends GetxController {
             final dashboardController = Get.find<DashboardController>();
             // Refresh dashboard data to remove rejected task from view
             // Keep current filter, but if it was 'pending', the task will be filtered out automatically
-            await dashboardController.loadDashboardData();
+            await dashboardController.refreshDashboardSilently();
           } catch (e) {
             // Error updating dashboard, continue anyway
           }
@@ -254,13 +254,14 @@ class TaskDetailsController extends GetxController {
       final billboardLng = double.tryParse(longitude);
 
       if (billboardLat == null || billboardLng == null) {
-        // Invalid coordinates, allow submission without location check
-        await Future.delayed(const Duration(milliseconds: 100));
-        isCheckingLocation.value = false;
-        await Future.delayed(const Duration(milliseconds: 100));
-        Get.toNamed(
-          AppRoutes.taskSubmission,
-          arguments: {'task': task.value},
+        Get.snackbar(
+          'Error',
+          'Invalid location coordinates',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: AppColors.error,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+          icon: const Icon(Icons.location_off, color: Colors.white),
         );
         return;
       }

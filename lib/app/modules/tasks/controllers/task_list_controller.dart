@@ -426,7 +426,7 @@ class TaskListController extends GetxController {
             if (dashboardController.selectedFilter.value == 'pending') {
               dashboardController.selectedFilter.value = 'all';
             }
-            await dashboardController.loadDashboardData();
+            await dashboardController.refreshDashboardSilently();
           } catch (e) {
             // Error updating dashboard, continue anyway
           }
@@ -486,7 +486,7 @@ class TaskListController extends GetxController {
           try {
             final dashboardController = Get.find<DashboardController>();
             // Refresh dashboard to remove rejected task from view
-            await dashboardController.loadDashboardData();
+            await dashboardController.refreshDashboardSilently();
           } catch (e) {
             // Error updating dashboard, continue anyway
           }
@@ -576,12 +576,53 @@ class TaskListController extends GetxController {
       // Small delay to ensure UI is stable before showing permission dialog
       await Future.delayed(const Duration(milliseconds: 200));
 
-      // Check if user is within 10 meters of the billboard
-      final isWithinRadius = await LocationService.isWithinRadius(
-        targetLatitude: billboardLat,
-        targetLongitude: billboardLng,
-        radiusInMeters: 10.0,
-      );
+      // First, try to get user's current location (GPS or IP fallback)
+      // This will request location permission if not already granted
+      final currentLocation = await LocationService.getCurrentLocation();
+
+      // If we couldn't get location even with IP fallback, don't navigate
+      if (currentLocation == null) {
+        checkingLocationForTaskId.value = null;
+        await Future.delayed(const Duration(milliseconds: 100));
+        Get.snackbar(
+          'Location Error',
+          'Unable to determine your location. Please check your internet connection and location services.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: AppColors.error,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+          icon: const Icon(Icons.location_off, color: Colors.white),
+        );
+        return;
+      }
+
+      // Calculate distance to billboard
+      double distance;
+      try {
+        distance = LocationService.calculateDistance(
+          currentLocation.latitude,
+          currentLocation.longitude,
+          billboardLat,
+          billboardLng,
+        );
+      } catch (e) {
+        // Distance calculation failed, show error and don't navigate
+        checkingLocationForTaskId.value = null;
+        await Future.delayed(const Duration(milliseconds: 100));
+        Get.snackbar(
+          'Location Error',
+          'Unable to calculate distance. Please try again.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: AppColors.error,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+          icon: const Icon(Icons.location_off, color: Colors.white),
+        );
+        return;
+      }
+
+      // Check if within 10 meters radius
+      bool isWithinRadius = distance <= 10.0;
 
       checkingLocationForTaskId.value = null;
 
@@ -612,11 +653,16 @@ class TaskListController extends GetxController {
       );
     } catch (e) {
       checkingLocationForTaskId.value = null;
-      // Error occurred, allow submission anyway
+      // Error occurred, show error and don't navigate
       await Future.delayed(const Duration(milliseconds: 100));
-      Get.toNamed(
-        AppRoutes.taskSubmission,
-        arguments: {'task': task},
+      Get.snackbar(
+        'Location Error',
+        'Unable to verify your location. Please try again.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: AppColors.error,
+        colorText: Colors.white,
+        duration: const Duration(seconds: 3),
+        icon: const Icon(Icons.location_off, color: Colors.white),
       );
     }
   }

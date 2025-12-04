@@ -1,10 +1,12 @@
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/models/task_model.dart';
 import '../../../data/models/dashboard_stats_model.dart';
 import '../../../data/services/storage_service.dart';
 import '../../../data/services/api_service.dart';
+import '../../../data/services/location_service.dart';
 import '../../../routes/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../tasks/controllers/task_list_controller.dart';
@@ -21,12 +23,78 @@ class DashboardController extends GetxController {
   // 3D card zoom state
   final isTaskZoomed = false.obs;
   final zoomedTask = Rxn<TaskModel>();
+  
+  // Location checking state for task submission
+  final checkingLocationForTaskId = Rxn<String>();
 
   @override
   void onInit() {
     super.onInit();
     loadUserData();
     loadDashboardData();
+  }
+
+  @override
+  void onReady() {
+    super.onReady();
+    // Refresh dashboard data when view becomes ready
+    // This ensures data is always fresh when user navigates to dashboard
+    refreshDashboardSilently();
+  }
+  
+  @override
+  void onClose() {
+    super.onClose();
+    // Cleanup if needed
+  }
+  
+  /// Silently refresh dashboard data without showing loading indicator
+  Future<void> refreshDashboardSilently() async {
+    try {
+      // Only load dashboard stats silently (no tasks, no loading indicator)
+      final statsData = await ApiService.getDashboardStats();
+
+      // Update stats silently
+      stats.value = statsData;
+      
+      // Update user balance from stats (always update to ensure it's fresh)
+      final user = await StorageService.getUser();
+      if (user != null) {
+        // Always update currentUser to ensure balance is fresh
+        if (statsData.balance != user.balance) {
+          final updatedUser = user.copyWith(balance: statsData.balance);
+          await StorageService.saveUser(updatedUser);
+          currentUser.value = updatedUser;
+        } else {
+          // Even if balance is same, ensure currentUser is set for reactive updates
+          currentUser.value = user;
+        }
+      }
+      
+      // Load recent tasks separately (silently, in background)
+      _loadRecentTasksSilently();
+    } catch (e) {
+      // Silently fail - don't show error to user
+      // Data will remain as is
+    }
+  }
+  
+  /// Load recent tasks silently in the background
+  Future<void> _loadRecentTasksSilently() async {
+    try {
+      final recentTasksData = await ApiService.getDashboardRecentTasks();
+      if (recentTasksData.isNotEmpty) {
+        recentTasks.value = List.from(recentTasksData);
+        
+        // Get latest 2 pending tasks for 3D view
+        final pendingTasks = recentTasksData
+            .where((task) => task.isPending)
+            .toList();
+        latest3DTasks.value = pendingTasks.take(2).toList();
+      }
+    } catch (e) {
+      // Silently fail - keep existing tasks
+    }
   }
 
   Future<void> loadUserData() async {
@@ -52,28 +120,34 @@ class DashboardController extends GetxController {
     try {
       isLoading.value = true;
       
-      // Load all tasks so filters work properly
-      final [statsData, allTasksResponse] = await Future.wait([
+      // Load dashboard stats and tasks separately for better performance
+      final results = await Future.wait([
         ApiService.getDashboardStats(),
-        ApiService.getTasks(status: 'all', page: 1, pageSize: 100),  // Get first 100 tasks for filtering
+        ApiService.getTasks(status: 'all', page: 1, pageSize: 100, showLoader: false),  // Get first 100 tasks for filtering
+        ApiService.getDashboardRecentTasks(),  // Get recent tasks from dedicated endpoint
       ]);
 
-      stats.value = statsData as DashboardStatsModel;
+      final statsData = results[0] as DashboardStatsModel;
+      final allTasksResponse = results[1] as Map<String, dynamic>;
+      final recentTasksData = results[2] as List<TaskModel>;
+
+      stats.value = statsData;
       
       // Extract tasks from paginated response
-      final responseMap = allTasksResponse as Map<String, dynamic>;
-      final tasksList = ((responseMap['results'] ?? responseMap['tasks'] ?? []) as List)
+      final tasksList = ((allTasksResponse['results'] ?? allTasksResponse['tasks'] ?? []) as List)
           .map((task) => TaskModel.fromJson(task as Map<String, dynamic>))
           .toList();
       
-      // Always use all tasks from API for better filtering
-      // Create a new list to ensure reactive update
-      recentTasks.value = List.from(tasksList);
-      
-      // If no tasks from API, try to use recent tasks from stats as fallback
-      if (recentTasks.isEmpty && statsData.recentTasks != null && statsData.recentTasks!.isNotEmpty) {
-        recentTasks.value = List.from(statsData.recentTasks!);
+      // Use recent tasks from dedicated endpoint if available
+      if (recentTasksData.isNotEmpty) {
+        recentTasks.value = List.from(recentTasksData);
+      } else {
+        // Fallback to all tasks if recent tasks not available
+        recentTasks.value = List.from(tasksList);
       }
+      
+      // Also get all tasks for filtering - use all tasks from tasks endpoint
+      // Keep all tasks available for filtering
       
       // Get latest 2 pending tasks for 3D view
       final pendingTasks = tasksList
@@ -143,6 +217,176 @@ class DashboardController extends GetxController {
     );
   }
 
+  /// Check location and navigate to submission for a task
+  /// Used by AcceptedTaskCard to check location before submission
+  void goToSubmission(TaskModel task) {
+    // Prevent multiple simultaneous calls for the same task
+    if (checkingLocationForTaskId.value == task.id) return;
+    
+    // Defer everything to avoid "Build scheduled during frame" error
+    // First, wait for the current frame to complete
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      // Then set loading state after frame completes
+      checkingLocationForTaskId.value = task.id;
+      
+      // Wait for another frame to ensure loading state rebuild completes
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        // Now perform location check after all builds are complete
+        Future.microtask(() async {
+          await Future.delayed(const Duration(milliseconds: 100));
+          await _performLocationCheckAndNavigate(task);
+        });
+      });
+    });
+  }
+
+  Future<void> _performLocationCheckAndNavigate(TaskModel task) async {
+    try {
+      // Loading state is already set in goToSubmission()
+
+      // Check if billboard has location coordinates
+      final latitude = task.latitude;
+      final longitude = task.longitude;
+
+
+      // Always perform location check if coordinates exist
+      if (latitude != null && longitude != null) {
+        // Parse coordinates
+        final billboardLat = double.tryParse(latitude);
+        final billboardLng = double.tryParse(longitude);
+
+        if (billboardLat != null && billboardLng != null) {
+          // Longer delay to ensure UI is completely stable and out of build phase
+          // before showing permission dialog (which can trigger state changes)
+          await Future.delayed(const Duration(milliseconds: 300));
+
+          // First, try to get user's current location (GPS or IP fallback)
+          // This will request location permission if not already granted
+          LocationResult? currentLocation;
+          try {
+            currentLocation = await LocationService.getCurrentLocation();
+          } catch (locationError) {
+            // Location service failed completely, show error and don't navigate
+            checkingLocationForTaskId.value = null;
+            await Future.delayed(const Duration(milliseconds: 100));
+            Get.snackbar(
+              'Location Error',
+              'Unable to get your location. Please enable location services and try again.',
+              snackPosition: SnackPosition.BOTTOM,
+              backgroundColor: AppColors.error,
+              colorText: Colors.white,
+              duration: const Duration(seconds: 3),
+              icon: const Icon(Icons.location_off, color: Colors.white),
+            );
+            return;
+          }
+
+          // If we couldn't get location even with IP fallback, don't navigate
+          if (currentLocation == null) {
+            checkingLocationForTaskId.value = null;
+            await Future.delayed(const Duration(milliseconds: 100));
+            Get.snackbar(
+              'Location Error',
+              'Unable to determine your location. Please check your internet connection and try again.',
+              snackPosition: SnackPosition.BOTTOM,
+              backgroundColor: AppColors.error,
+              colorText: Colors.white,
+              duration: const Duration(seconds: 3),
+              icon: const Icon(Icons.location_off, color: Colors.white),
+            );
+            return;
+          }
+
+          // Calculate distance to billboard
+          double distance;
+          try {
+            distance = LocationService.calculateDistance(
+              currentLocation.latitude,
+              currentLocation.longitude,
+              billboardLat,
+              billboardLng,
+            );
+          } catch (e) {
+            // Distance calculation failed, show error and don't navigate
+            checkingLocationForTaskId.value = null;
+            await Future.delayed(const Duration(milliseconds: 100));
+            Get.snackbar(
+              'Location Error',
+              'Unable to calculate distance. Please try again.',
+              snackPosition: SnackPosition.BOTTOM,
+              backgroundColor: AppColors.error,
+              colorText: Colors.white,
+              duration: const Duration(seconds: 3),
+              icon: const Icon(Icons.location_off, color: Colors.white),
+            );
+            return;
+          }
+
+          // Check if within 10 meters radius
+          bool isWithinRadius = distance <= 10.0;
+
+          // Clear loading state after a small delay to allow current operations to complete
+          await Future.delayed(const Duration(milliseconds: 50));
+          checkingLocationForTaskId.value = null;
+
+          // Wait a bit more before showing UI updates to avoid build conflicts
+          await Future.delayed(const Duration(milliseconds: 100));
+
+          if (!isWithinRadius) {
+            // Show toast message to go near the billboard
+            Get.snackbar(
+              'Location Required',
+              'Please go within 10 meters of the billboard to submit this task',
+              snackPosition: SnackPosition.BOTTOM,
+              backgroundColor: AppColors.error,
+              colorText: Colors.white,
+              duration: const Duration(seconds: 3),
+              icon: const Icon(Icons.location_off, color: Colors.white),
+            );
+            return;
+          }
+
+          // Small delay before navigation
+          await Future.delayed(const Duration(milliseconds: 100));
+          
+          // User is within radius, navigate to submission page
+          Get.toNamed(
+            AppRoutes.taskSubmission,
+            arguments: {'task': task},
+          );
+          return;
+        }
+      }
+
+      // If no coordinates available, allow submission without location check
+      await Future.delayed(const Duration(milliseconds: 100));
+      checkingLocationForTaskId.value = null;
+      await Future.delayed(const Duration(milliseconds: 100));
+      Get.toNamed(
+        AppRoutes.taskSubmission,
+        arguments: {'task': task},
+      );
+    } catch (e) {
+      // Error occurred, show error and don't navigate
+      checkingLocationForTaskId.value = null;
+      await Future.delayed(const Duration(milliseconds: 100));
+      Get.snackbar(
+        'Location Error',
+        'Unable to verify your location. Please try again.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: AppColors.error,
+        colorText: Colors.white,
+        duration: const Duration(seconds: 3),
+        icon: const Icon(Icons.location_off, color: Colors.white),
+      );
+    }
+  }
+
+  /// Check if location is being checked for a specific task
+  bool isCheckingLocation(String taskId) {
+    return checkingLocationForTaskId.value == taskId;
+  }
+
   void goToWithdraw() {
     Get.toNamed(AppRoutes.balanceHistory);
   }
@@ -186,8 +430,8 @@ class DashboardController extends GetxController {
         // Small delay to allow backend to process the change
         await Future.delayed(const Duration(milliseconds: 300));
         
-        // Refresh dashboard data (API will return updated status)
-        await loadDashboardData();
+        // Refresh dashboard stats silently (updates pending, rejected, completed counts automatically)
+        await refreshDashboardSilently();
         
         // Also refresh task list controller if it exists
         if (Get.isRegistered<TaskListController>()) {
@@ -197,6 +441,24 @@ class DashboardController extends GetxController {
           } catch (e) {
             // Error updating task list, continue anyway
           }
+        }
+        
+        // Also reload all tasks for dashboard view (silently)
+        try {
+          final allTasksResponse = await ApiService.getTasks(status: 'all', page: 1, pageSize: 100, showLoader: false);
+          final responseMap = allTasksResponse;
+          final tasksList = ((responseMap['results'] ?? responseMap['tasks'] ?? []) as List)
+              .map((task) => TaskModel.fromJson(task as Map<String, dynamic>))
+              .toList();
+          recentTasks.value = List.from(tasksList);
+          
+          // Get latest 2 pending tasks for 3D view
+          final pendingTasks = tasksList
+              .where((task) => task.isPending)
+              .toList();
+          latest3DTasks.value = pendingTasks.take(2).toList();
+        } catch (e) {
+          // Silently fail - tasks will be updated on next full load
         }
         
         Get.snackbar(
@@ -244,8 +506,8 @@ class DashboardController extends GetxController {
         // Small delay to allow backend to process the change
         await Future.delayed(const Duration(milliseconds: 300));
         
-        // Refresh dashboard data
-        await loadDashboardData();
+        // Refresh dashboard stats silently (updates pending, rejected, completed counts automatically)
+        await refreshDashboardSilently();
         
         // Also refresh task list controller if it exists
         if (Get.isRegistered<TaskListController>()) {
@@ -255,6 +517,24 @@ class DashboardController extends GetxController {
           } catch (e) {
             // Error updating task list, continue anyway
           }
+        }
+        
+        // Also reload all tasks for dashboard view (silently)
+        try {
+          final allTasksResponse = await ApiService.getTasks(status: 'all', page: 1, pageSize: 100, showLoader: false);
+          final responseMap = allTasksResponse;
+          final tasksList = ((responseMap['results'] ?? responseMap['tasks'] ?? []) as List)
+              .map((task) => TaskModel.fromJson(task as Map<String, dynamic>))
+              .toList();
+          recentTasks.value = List.from(tasksList);
+          
+          // Get latest 2 pending tasks for 3D view
+          final pendingTasks = tasksList
+              .where((task) => task.isPending)
+              .toList();
+          latest3DTasks.value = pendingTasks.take(2).toList();
+        } catch (e) {
+          // Silently fail - tasks will be updated on next full load
         }
         
         Get.snackbar(

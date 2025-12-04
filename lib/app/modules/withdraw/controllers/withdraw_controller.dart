@@ -453,6 +453,16 @@ class WithdrawController extends GetxController {
           if (user != null) {
             final updatedUser = user.copyWith(balance: updatedBalance);
             await StorageService.saveUser(updatedUser);
+            
+            // Also update dashboard controller's currentUser immediately for instant UI update
+            try {
+              if (Get.isRegistered<DashboardController>()) {
+                final dashboardController = Get.find<DashboardController>();
+                dashboardController.currentUser.value = updatedUser;
+              }
+            } catch (e) {
+              // Dashboard controller not found, continue anyway
+            }
           }
         } else {
           // Fallback: Reload balance from API if not in response
@@ -471,11 +481,11 @@ class WithdrawController extends GetxController {
           }
         }
         
-        // Refresh dashboard if controller exists
+        // Refresh dashboard silently if controller exists (to get latest stats)
         try {
           if (Get.isRegistered<DashboardController>()) {
             final dashboardController = Get.find<DashboardController>();
-            await dashboardController.loadDashboardData();
+            await dashboardController.refreshDashboardSilently();
           }
         } catch (e) {
           // Dashboard controller not found or error, continue anyway
@@ -500,10 +510,23 @@ class WithdrawController extends GetxController {
           Get.context!,
           title: 'Success!',
           message: response['message'] ?? 'Withdrawal request submitted successfully',
-          onPressed: () {
+          onPressed: () async {
             Get.back(); // Close modal
             Get.back(); // Close bottom sheet
             Get.back(); // Go back to previous page
+            
+            // Wait a bit for navigation to complete, then refresh dashboard
+            await Future.delayed(const Duration(milliseconds: 300));
+            
+            // Refresh dashboard again after navigation to ensure it's updated
+            try {
+              if (Get.isRegistered<DashboardController>()) {
+                final dashboardController = Get.find<DashboardController>();
+                await dashboardController.refreshDashboardSilently();
+              }
+            } catch (e) {
+              // Dashboard controller not found, continue anyway
+            }
           },
         );
       } else {

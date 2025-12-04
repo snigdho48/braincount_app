@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../controllers/profile_controller.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../data/services/api_service.dart';
 
 class ProfileView extends GetView<ProfileController> {
   const ProfileView({super.key});
@@ -275,7 +276,7 @@ class ProfileView extends GetView<ProfileController> {
                 ],
               ),
               
-              // Name and ID
+              // Name
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -288,17 +289,6 @@ class ProfileView extends GetView<ProfileController> {
                       color: Colors.white,  // Always white text
                     ),
                     textAlign: TextAlign.center,
-                  )),
-                  SizedBox(height: 2 * scale),
-                  Obx(() => Text(
-                    'User ID: ${controller.user.value?.userId ?? '34874'}',
-                    style: TextStyle(
-                      fontFamily: 'Satoshi',
-                      fontSize: 11 * scale,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white,  // Always white text
-                    ),
-                    textAlign: TextAlign.right,
                   )),
                 ],
               ),
@@ -370,7 +360,7 @@ class ProfileView extends GetView<ProfileController> {
                     Expanded(
                       child: Obx(() => Text(
                         textAlign: TextAlign.end,
-                        controller.user.value?.email ?? '3rfwehe@gmail.com',
+                        controller.user.value?.email ?? 'N/A',
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 16 * scale,
@@ -420,15 +410,19 @@ class ProfileView extends GetView<ProfileController> {
                       ),
                     ),
                     SizedBox(width: 97 * scale),
-                    Text(
-                      '0131976411',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 16 * scale,
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.secondaryText,
-                        letterSpacing: 0.32 * scale,
-                      ),
+                    Expanded(
+                      child: Obx(() => Text(
+                        textAlign: TextAlign.end,
+                        controller.user.value?.phone ?? 'N/A',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 16 * scale,
+                          fontWeight: FontWeight.w400,
+                          color: AppColors.secondaryText,
+                          letterSpacing: 0.32 * scale,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      )),
                     ),
                   ],
                 ),
@@ -591,6 +585,14 @@ class ProfileView extends GetView<ProfileController> {
                 onTap: () => _showThemeSelector(scale),
                 child: Container(
                   padding: EdgeInsets.symmetric(horizontal: 39 * scale, vertical: 20 * scale),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: AppColors.divider,
+                        width: Responsive.sp(3),
+                      ),
+                    ),
+                  ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -652,6 +654,44 @@ class ProfileView extends GetView<ProfileController> {
                             ),
                           ],
                         ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              
+              // Change Password Row
+              GestureDetector(
+                onTap: () => _showChangePasswordModal(scale),
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: 39 * scale, vertical: 20 * scale),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.lock,
+                            size: 26 * scale,
+                            color: AppColors.primaryText,
+                          ),
+                          SizedBox(width: 12 * scale),
+                          Text(
+                            'Change Password:',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 16 * scale,
+                              fontWeight: FontWeight.w400,
+                              color: AppColors.primaryText,
+                              letterSpacing: 0.32 * scale,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Icon(
+                        Icons.arrow_forward_ios,
+                        size: 16 * scale,
+                        color: AppColors.secondaryText,
                       ),
                     ],
                   ),
@@ -874,6 +914,304 @@ class ProfileView extends GetView<ProfileController> {
       ),
       isDismissible: true,
       enableDrag: true,
+    );
+  }
+
+  void _showChangePasswordModal(double scale) {
+    Get.bottomSheet(
+      ChangePasswordModal(scale: scale),
+      isDismissible: true,
+      enableDrag: true,
+      isScrollControlled: true,
+    );
+  }
+}
+
+class ChangePasswordModal extends StatefulWidget {
+  final double scale;
+
+  const ChangePasswordModal({super.key, required this.scale});
+
+  @override
+  State<ChangePasswordModal> createState() => _ChangePasswordModalState();
+}
+
+class _ChangePasswordModalState extends State<ChangePasswordModal> {
+  final _formKey = GlobalKey<FormState>();
+  final _oldPasswordController = TextEditingController();
+  final _newPasswordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  bool _obscureOldPassword = true;
+  bool _obscureNewPassword = true;
+  bool _obscureConfirmPassword = true;
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _oldPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _changePassword() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final response = await ApiService.changePassword(
+        _oldPasswordController.text,
+        _newPasswordController.text,
+      );
+
+      if (response['success'] == true) {
+        Get.back();
+        Get.snackbar(
+          'Success',
+          'Password changed successfully',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: AppColors.success,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+          icon: const Icon(Icons.check_circle, color: Colors.white),
+        );
+      } else {
+        Get.snackbar(
+          'Error',
+          response['message'] ?? 'Failed to change password',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: AppColors.error,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+          icon: const Icon(Icons.error, color: Colors.white),
+        );
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        e.toString().replaceAll('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: AppColors.error,
+        colorText: Colors.white,
+        duration: const Duration(seconds: 3),
+        icon: const Icon(Icons.error, color: Colors.white),
+      );
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = widget.scale;
+
+    return StatefulBuilder(
+      builder: (context, setModalState) {
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: MediaQuery.of(context).size.height * 0.6,
+            maxHeight: MediaQuery.of(context).size.height * 0.85,
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.cardBackground,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(20 * scale),
+              ),
+            ),
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+              // Handle bar
+              Container(
+                margin: EdgeInsets.only(top: 12 * scale),
+                width: 40 * scale,
+                height: 4 * scale,
+                decoration: BoxDecoration(
+                  color: AppColors.secondaryText,
+                  borderRadius: BorderRadius.circular(2 * scale),
+                ),
+              ),
+              
+              // Title
+              Padding(
+                padding: EdgeInsets.all(20 * scale),
+                child: Text(
+                  'Change Password',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 18 * scale,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryText,
+                  ),
+                ),
+              ),
+              
+              SizedBox(height: 10 * scale),
+              
+              // Form
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20 * scale),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      // Old Password
+                      TextFormField(
+                        controller: _oldPasswordController,
+                        obscureText: _obscureOldPassword,
+                        decoration: InputDecoration(
+                          labelText: 'Old Password',
+                          hintText: 'Enter your current password',
+                          prefixIcon: Icon(Icons.lock_outline, color: AppColors.primaryText),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscureOldPassword ? Icons.visibility_off : Icons.visibility,
+                              color: AppColors.secondaryText,
+                            ),
+                            onPressed: () {
+                              setModalState(() {
+                                _obscureOldPassword = !_obscureOldPassword;
+                              });
+                            },
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(11 * scale),
+                          ),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Please enter your old password';
+                          }
+                          return null;
+                        },
+                      ),
+                      
+                      SizedBox(height: 20 * scale),
+                      
+                      // New Password
+                      TextFormField(
+                        controller: _newPasswordController,
+                        obscureText: _obscureNewPassword,
+                        decoration: InputDecoration(
+                          labelText: 'New Password',
+                          hintText: 'Enter your new password',
+                          prefixIcon: Icon(Icons.lock, color: AppColors.primaryText),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscureNewPassword ? Icons.visibility_off : Icons.visibility,
+                              color: AppColors.secondaryText,
+                            ),
+                            onPressed: () {
+                              setModalState(() {
+                                _obscureNewPassword = !_obscureNewPassword;
+                              });
+                            },
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(11 * scale),
+                          ),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Please enter a new password';
+                          }
+                          if (value.length < 8) {
+                            return 'Password must be at least 8 characters';
+                          }
+                          return null;
+                        },
+                      ),
+                      
+                      SizedBox(height: 20 * scale),
+                      
+                      // Confirm Password
+                      TextFormField(
+                        controller: _confirmPasswordController,
+                        obscureText: _obscureConfirmPassword,
+                        decoration: InputDecoration(
+                          labelText: 'Confirm Password',
+                          hintText: 'Confirm your new password',
+                          prefixIcon: Icon(Icons.lock, color: AppColors.primaryText),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscureConfirmPassword ? Icons.visibility_off : Icons.visibility,
+                              color: AppColors.secondaryText,
+                            ),
+                            onPressed: () {
+                              setModalState(() {
+                                _obscureConfirmPassword = !_obscureConfirmPassword;
+                              });
+                            },
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(11 * scale),
+                          ),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Please confirm your password';
+                          }
+                          if (value != _newPasswordController.text) {
+                            return 'Passwords do not match';
+                          }
+                          return null;
+                        },
+                      ),
+                      
+                      SizedBox(height: 30 * scale),
+                      
+                      // Change Password Button
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50 * scale,
+                        child: ElevatedButton(
+                          onPressed: _isLoading ? null : _changePassword,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(11 * scale),
+                            ),
+                          ),
+                          child: _isLoading
+                              ? SizedBox(
+                                  width: 20 * scale,
+                                  height: 20 * scale,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                  ),
+                                )
+                              : Text(
+                                  'Change Password',
+                                  style: TextStyle(
+                                    fontFamily: 'BebasNeue',
+                                    fontSize: 16 * scale,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                        ),
+                      ),
+                      
+                      SizedBox(height: 30 * scale),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
