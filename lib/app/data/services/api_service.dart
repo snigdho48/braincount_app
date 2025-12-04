@@ -71,15 +71,22 @@ class ApiService {
           }
           
           // Transform backend response to match Flutter app's expected format
+          // Use name if exists, otherwise use username as fallback
+          final displayName = (data['name'] != null && data['name'].toString().isNotEmpty) 
+              ? data['name'] 
+              : (data['username'] ?? 'User');
+          
           return {
             'success': true,
             'token': data['token'] ?? data['refresh'], // Use token field
             'user': {
               'id': userId,
-              'name': data['username'] ?? 'User',
+              'name': displayName,
+              'username': data['username'], // Store username for fallback
               'email': data['email'] ?? email,
               'user_id': userId,
               'phone': data['phone'],
+              'photo_url': data['photo_url'], // Include profile image URL
               'balance': 0.0, // Will be fetched from dashboard
             },
           };
@@ -108,6 +115,7 @@ class ApiService {
     String name,
     String email,
     String password,
+    String? phoneNumber, // Optional phone number
   ) async {
     try {
       final result = await _request.send<Map<String, dynamic>>(
@@ -118,8 +126,9 @@ class ApiService {
             'username': email, // Use email as username
             'password': password,
             'email': email,
+            'first_name': name, // Pass name to backend
           },
-          'phone_number': '',
+          'phone_number': phoneNumber ?? '', // Include phone number if provided
           'address': '',
         },
         loader: false,
@@ -197,6 +206,44 @@ class ApiService {
         (data) => data,
         (error) {
           String errorMsg = 'Failed to change password';
+          if (error is String && error.isNotEmpty) {
+            errorMsg = error;
+          } else {
+            errorMsg = error.toString();
+          }
+          throw Exception(errorMsg);
+        },
+      );
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> updateProfile({
+    String? phoneNumber,
+    String? profileImageBase64,
+  }) async {
+    try {
+      final body = <String, dynamic>{};
+      if (phoneNumber != null) {
+        body['phone_number'] = phoneNumber;
+      }
+      if (profileImageBase64 != null) {
+        body['profile_image'] = profileImageBase64;
+      }
+
+      final result = await _request.send<Map<String, dynamic>>(
+        url: '/auth/users/update_me/',
+        method: RequestType.PATCH,
+        body: body,
+        loader: true,
+        maxRetries: 2,
+        retryDelay: const Duration(seconds: 1),
+      );
+      return result.fold(
+        (data) => data,
+        (error) {
+          String errorMsg = 'Failed to update profile';
           if (error is String && error.isNotEmpty) {
             errorMsg = error;
           } else {
@@ -704,9 +751,11 @@ class ApiService {
   }
 
   // Google Sign In
-  static Future<Map<String, dynamic>> googleSignIn(String googleToken) async {
+static Future<Map<String, dynamic>> googleSignIn(String googleToken) async {
     try {
-      final result = await _request.send<Map<String, dynamic>>(
+      print('[GoogleSignIn] Sending token length: ${googleToken.length}');
+
+      final response = await _request.send<Map<String, dynamic>>(
         url: '/auth/google-signin/',
         method: RequestType.POST,
         body: {'id_token': googleToken},
@@ -715,79 +764,73 @@ class ApiService {
         retryDelay: const Duration(seconds: 1),
       );
 
-      return result.fold(
+      return response.fold(
         (data) {
-          // Get user ID from backend response (preferred) or extract from token
-          String userId = data['user_id']?.toString() ?? '1';
-          
-          // If user_id not in response, try to extract from token
-          if (userId == '1') {
-          try {
-            final token = data['token'] ?? '';
-            if (token.isNotEmpty) {
-              final parts = token.split('.');
-              if (parts.length == 3) {
-                final payload = parts[1];
-                String normalizedPayload = payload;
-                switch (payload.length % 4) {
-                  case 1:
-                    normalizedPayload += '===';
-                    break;
-                  case 2:
-                    normalizedPayload += '==';
-                    break;
-                  case 3:
-                    normalizedPayload += '=';
-                    break;
-                }
-                try {
-                  final decoded = Uri.decodeComponent(
-                    String.fromCharCodes(
-                      List<int>.from(
-                        base64.decode(normalizedPayload),
-                      ),
-                    ),
-                  );
-                  final jsonData = jsonDecode(decoded);
-                  userId = jsonData['user_id']?.toString() ?? 
-                          jsonData['id']?.toString() ?? 
-                          '1';
-                } catch (e) {
-                  // If decoding fails, use default
-                }
+          print('[GoogleSignIn] Response: $data');
+
+          // Get backend user_id
+          String userId = data['user_id']?.toString() ?? '';
+
+          // If backend does NOT give user_id → extract from JWT token
+          if (userId.isEmpty) {
+            final jwt = data['token'];
+            if (jwt != null && jwt is String && jwt.contains('.')) {
+              try {
+                final payload = jwt.split('.')[1];
+
+                /// Normalize padding for correct base64 decoding
+                String normalized = payload.padRight(
+                  payload.length + (4 - payload.length % 4) % 4,
+                  '=',
+                );
+
+                final decodedBytes = base64Url.decode(normalized);
+                final decodedJson = jsonDecode(utf8.decode(decodedBytes));
+
+                userId = decodedJson['user_id']?.toString() ??
+                    decodedJson['id']?.toString() ??
+                    '';
+              } catch (e) {
+                print('[GoogleSignIn] JWT decode error: $e');
               }
             }
-          } catch (e) {
-            // If token parsing fails, use default
-            }
           }
+
+          // If STILL empty → fallback
+          if (userId.isEmpty) userId = '1';
+
+          // Use name if exists, otherwise use username as fallback
+          final displayName = (data['name'] != null && data['name'].toString().isNotEmpty) 
+              ? data['name'] 
+              : (data['username'] ?? 'User');
           
-          // Transform backend response to match Flutter app's expected format
           return {
             'success': true,
             'token': data['token'],
             'user': {
               'id': userId,
-              'name': data['username'] ?? 'User',
-              'email': data['email'] ?? '',
               'user_id': userId,
-              'balance': 0.0, // Will be fetched from dashboard
+              'name': displayName,
+              'username': data['username'], // Store username for fallback
+              'email': data['email'] ?? '',
+              'phone': data['phone'] ?? '',
+              'photo_url': data['photo_url'], // Include profile image URL
+              'balance': data['balance'] ?? 0.0,
             },
           };
         },
         (error) {
-          String errorMsg = 'Google sign-in failed';
-          if (error is String && error.isNotEmpty) {
-            errorMsg = error;
-          } else {
-            errorMsg = error.toString();
-          }
+          print('[GoogleSignIn] API ERROR: $error');
+          final errorMsg =
+              error is String && error.isNotEmpty ? error : error.toString();
           throw Exception(errorMsg);
         },
       );
     } catch (e) {
+      print('[GoogleSignIn] Exception: $e');
       rethrow;
     }
   }
+
 }
 

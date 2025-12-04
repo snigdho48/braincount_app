@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'dart:convert';
 import '../data/services/storage_service.dart';
 import '../data/services/theme_service.dart';
 import '../core/theme/app_colors.dart';
@@ -23,7 +24,12 @@ class UserHeader extends StatelessWidget {
       future: StorageService.getUser(),
       builder: (context, snapshot) {
         final user = snapshot.data;
-        final userName = user?.name ?? 'NAFSIN RAHMAN';
+        // Show name if exists, else show username, else fallback
+        final userName = (user?.name != null && user!.name.isNotEmpty) 
+            ? user.name 
+            : (user?.username != null && user!.username!.isNotEmpty
+                ? user.username!
+                : 'NAFSIN RAHMAN');
         final userId = user?.id.toString() ?? '34874';
 
         return Container(
@@ -38,30 +44,63 @@ class UserHeader extends StatelessWidget {
               Expanded(
                 child: Row(
                   children: [
-                    // Avatar
-                    Container(
-                      width: 40 * scale,
-                      height: 40 * scale,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE0B8FF),
-                        borderRadius: BorderRadius.circular(20 * scale),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(13 * scale),
-                        child: Padding(
-                          padding: EdgeInsets.all(3 * scale),
-                          child: Image.asset(
-                            'assets/figma_exports/52ec367639c91dd0186e7c21dba64d8ed1375a47.png',
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => Icon(
-                              Icons.person,
-                              size: 24 * scale,
-                              color: AppColors.primaryText,
-                            ),
-                          ),
+                    // Avatar - Perfect Circle
+                    ClipOval(
+                      child: Container(
+                        width: 40 * scale,
+                        height: 40 * scale,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE0B8FF), // Fallback background color
+                          shape: BoxShape.circle,
+                        ),
+                        child: user?.photoUrl != null && user!.photoUrl!.isNotEmpty
+                            ? (user.photoUrl!.startsWith('data:image')
+                                ? Image.memory(
+                                    // Base64 image - extract base64 part and decode
+                                    base64Decode(user.photoUrl!.split(',')[1]),
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    errorBuilder: (context, error, stackTrace) => Container(
+                                      color: const Color(0xFFE0B8FF),
+                                      child: Icon(
+                                        Icons.person,
+                                        size: 24 * scale,
+                                        color: AppColors.primaryText,
+                                      ),
+                                    ),
+                                  )
+                                : Image.network(
+                                    // Network URL (fallback for old data)
+                                    user.photoUrl!,
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    errorBuilder: (context, error, stackTrace) => Container(
+                                      color: const Color(0xFFE0B8FF),
+                                      child: Icon(
+                                        Icons.person,
+                                        size: 24 * scale,
+                                        color: AppColors.primaryText,
+                                      ),
+                                    ),
+                                  ))
+                            : Image.asset(
+                                'assets/figma_exports/52ec367639c91dd0186e7c21dba64d8ed1375a47.png',
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                height: double.infinity,
+                                errorBuilder: (context, error, stackTrace) => Container(
+                                  color: const Color(0xFFE0B8FF),
+                                  child: Icon(
+                                    Icons.person,
+                                    size: 24 * scale,
+                                    color: AppColors.primaryText,
+                                  ),
+                                ),
+                              ),
                         ),
                       ),
-                    ),
                     
                     SizedBox(width: 7 * scale),
                     

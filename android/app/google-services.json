@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "226170811222-idq705371m591qensp2hqkvkj21fqkne.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "org.braincount.braincount",
+            "certificate_hash": "3b6e1743cd0ab142112e168554d4a4e004099b67"
+          }
+        },
+        {
           "client_id": "226170811222-qok1mssuqp6s1hrepsjj8v9t4d6hlq1l.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -31,10 +39,10 @@
               "client_type": 3
             },
             {
-              "client_id": "226170811222-allbpt4ao0ip82njo00ojhl3acriortj.apps.googleusercontent.com",
+              "client_id": "226170811222-39a5g6ge7q45k2ffackv3lbr0i26l8b0.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "org.y-fi.freeYFi"
+                "bundle_id": "org.braincount.braincount"
               }
             }
           ]

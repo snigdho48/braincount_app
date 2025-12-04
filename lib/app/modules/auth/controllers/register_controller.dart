@@ -7,6 +7,7 @@ import '../../../routes/app_routes.dart';
 class RegisterController extends GetxController {
   final nameController = TextEditingController();
   final emailController = TextEditingController();
+  final phoneController = TextEditingController();
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
   final formKey = GlobalKey<FormState>();
@@ -19,6 +20,7 @@ class RegisterController extends GetxController {
   void onClose() {
     nameController.dispose();
     emailController.dispose();
+    phoneController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
     super.onClose();
@@ -41,7 +43,8 @@ class RegisterController extends GetxController {
       final response = await ApiService.register(
         nameController.text.trim(),
         emailController.text.trim(),
-        passwordController.text,
+        passwordController.text.trim(),
+        phoneController.text.trim(),
       );
 
       if (response['success'] == true) {

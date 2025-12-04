@@ -880,13 +880,13 @@ class DashboardView extends GetView<DashboardController> {
     
     if (task.isAccepted) {
       return Obx(() {
-        return AcceptedTaskCard(
-          task: task,
-          index: index,
-          onDetails: () => controller.goToTaskDetails(task),
+      return AcceptedTaskCard(
+        task: task,
+        index: index,
+        onDetails: () => controller.goToTaskDetails(task),
           onSubmit: () => controller.goToSubmission(task),
           isLoading: controller.checkingLocationForTaskId.value == task.id,
-        );
+      );
       });
     }
     

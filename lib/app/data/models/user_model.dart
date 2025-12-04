@@ -6,6 +6,7 @@ class UserModel {
   final String userId;
   final String? phone;
   final double balance;
+  final String? username; // Add username field
 
   UserModel({
     required this.id,
@@ -15,6 +16,7 @@ class UserModel {
     required this.userId,
     this.phone,
     this.balance = 0.0,
+    this.username, // Add username to constructor
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
@@ -26,6 +28,7 @@ class UserModel {
       userId: json['user_id'] ?? '',
       phone: json['phone'],
       balance: (json['balance'] ?? 0).toDouble(),
+      username: json['username'], // Parse username from JSON
     );
   }
 
@@ -38,6 +41,7 @@ class UserModel {
       'user_id': userId,
       'phone': phone,
       'balance': balance,
+      'username': username, // Include username in toJson
     };
   }
 
@@ -49,6 +53,7 @@ class UserModel {
     String? userId,
     String? phone,
     double? balance,
+    String? username, // Add username to copyWith
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -58,6 +63,7 @@ class UserModel {
       userId: userId ?? this.userId,
       phone: phone ?? this.phone,
       balance: balance ?? this.balance,
+      username: username ?? this.username, // Include username in copyWith
     );
   }
 }

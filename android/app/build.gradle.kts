@@ -3,8 +3,15 @@ plugins {
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    id("com.google.gms.google-services")
 }
+dependencies {
+  // Import the Firebase BoM
+  implementation(platform("com.google.firebase:firebase-bom:34.6.0"))
 
+
+
+}
 android {
     namespace = "org.braincount.braincount"
     compileSdk = flutter.compileSdkVersion
@@ -35,6 +42,11 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // storePassword='azsx1234'
+            // keyPassword='azsx1234'
+            // keyAlias='upload'
+            // storeFile='./braincount-keystore.jks'
+
         }
     }
 }

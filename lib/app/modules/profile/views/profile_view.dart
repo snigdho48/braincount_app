@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'dart:convert';
 import '../controllers/profile_controller.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/theme/app_colors.dart';
@@ -194,37 +195,86 @@ class ProfileView extends GetView<ProfileController> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(13 * scale),
-                  child: Image.asset(
-                    'assets/figma_exports/52ec367639c91dd0186e7c21dba64d8ed1375a47.png',
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                    height: double.infinity,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      color: const Color(0xFFE0B8FF),
-                      child: Icon(
-                        Icons.person,
-                        size: 50 * scale,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
+                  child: Obx(() {
+                    final photoUrl = controller.user.value?.photoUrl;
+                    return photoUrl != null && photoUrl.isNotEmpty
+                        ? (photoUrl.startsWith('data:image')
+                            ? Image.memory(
+                                // Base64 image - extract base64 part and decode
+                                base64Decode(photoUrl.split(',')[1]),
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                height: double.infinity,
+                                errorBuilder: (context, error, stackTrace) => Container(
+                                  color: const Color(0xFFE0B8FF),
+                                  child: Icon(
+                                    Icons.person,
+                                    size: 50 * scale,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              )
+                            : Image.network(
+                                // Network URL (fallback for old data)
+                                photoUrl,
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                height: double.infinity,
+                                errorBuilder: (context, error, stackTrace) => Container(
+                                  color: const Color(0xFFE0B8FF),
+                                  child: Icon(
+                                    Icons.person,
+                                    size: 50 * scale,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ))
+                        : Image.asset(
+                            'assets/figma_exports/52ec367639c91dd0186e7c21dba64d8ed1375a47.png',
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            height: double.infinity,
+                            errorBuilder: (context, error, stackTrace) => Container(
+                              color: const Color(0xFFE0B8FF),
+                              child: Icon(
+                                Icons.person,
+                                size: 50 * scale,
+                                color: Colors.white,
+                              ),
+                            ),
+                          );
+                  }),
                 ),
                 Positioned(
                   top: 5 * scale,
                   right: 5 * scale,
-                  child: Container(
-                    width: 22 * scale,
-                    height: 22 * scale,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,  // Always white circle
-                      shape: BoxShape.circle,
+                  child: Obx(() => GestureDetector(
+                    onTap: () {
+                      if (controller.isEditingProfilePic.value) {
+                        controller.isEditingProfilePic.value = false;
+                      } else {
+                        controller.isEditingProfilePic.value = true;
+                        controller.pickAndUpdateProfileImage();
+                      }
+                    },
+                    child: Container(
+                      width: 22 * scale,
+                      height: 22 * scale,
+                      decoration: BoxDecoration(
+                        color: Colors.white,  // Always white circle
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: const Color(0xFF5B099B),
+                          width: 1.5 * scale,
+                        ),
+                      ),
+                      child: Icon(
+                        controller.isEditingProfilePic.value ? Icons.close : Icons.edit,
+                        size: 14 * scale,
+                        color: const Color(0xFF5B099B),  // Always purple icon
+                      ),
                     ),
-                    child: Icon(
-                      Icons.camera_alt,
-                      size: 14 * scale,
-                      color: const Color(0xFF5B099B),  // Always purple icon
-                    ),
-                  ),
+                  )),
                 ),
               ],
             ),
@@ -280,16 +330,23 @@ class ProfileView extends GetView<ProfileController> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Obx(() => Text(
-                    (controller.user.value?.name ?? 'NAFSIN RAHMAN').toUpperCase(),
-                    style: TextStyle(
-                      fontFamily: 'BebasNeue',
-                      fontSize: 20 * scale,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,  // Always white text
-                    ),
-                    textAlign: TextAlign.center,
-                  )),
+                  Obx(() {
+                    final user = controller.user.value;
+                    // Show name if exists, else show username, else fallback
+                    final displayName = (user?.name != null && user!.name.isNotEmpty)
+                        ? user.name
+                        : (user?.username ?? 'NAFSIN RAHMAN');
+                    return Text(
+                      displayName.toUpperCase(),
+                      style: TextStyle(
+                        fontFamily: 'BebasNeue',
+                        fontSize: 20 * scale,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,  // Always white text
+                      ),
+                      textAlign: TextAlign.center,
+                    );
+                  }),
                 ],
               ),
             ],
@@ -386,46 +443,132 @@ class ProfileView extends GetView<ProfileController> {
                     ),
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Image.asset(
-                      'assets/figma_exports/5ebda7c46aa25670e261fe423176ad470bfc21fc.png',
-                      width: 24 * scale,
-                      height: 24 * scale,
-                      errorBuilder: (context, error, stackTrace) => Icon(
-                        Icons.phone,
-                        size: 24 * scale,
-                        color: AppColors.primaryText,
+                child: Obx(() {
+                  final isEditing = controller.isEditingPhone.value;
+                  return Row(
+                    children: [
+                      Image.asset(
+                        'assets/figma_exports/5ebda7c46aa25670e261fe423176ad470bfc21fc.png',
+                        width: 24 * scale,
+                        height: 24 * scale,
+                        errorBuilder: (context, error, stackTrace) => Icon(
+                          Icons.phone,
+                          size: 24 * scale,
+                          color: AppColors.primaryText,
+                        ),
                       ),
-                    ),
-                    SizedBox(width: 16 * scale),
-                    Text(
-                      'Phone:',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 16 * scale,
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.primaryText,
-                        letterSpacing: 0.32 * scale,
-                      ),
-                    ),
-                    SizedBox(width: 97 * scale),
-                    Expanded(
-                      child: Obx(() => Text(
-                        textAlign: TextAlign.end,
-                        controller.user.value?.phone ?? 'N/A',
+                      SizedBox(width: 16 * scale),
+                      Text(
+                        'Phone:',
                         style: TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 16 * scale,
                           fontWeight: FontWeight.w400,
-                          color: AppColors.secondaryText,
+                          color: AppColors.primaryText,
                           letterSpacing: 0.32 * scale,
                         ),
-                        overflow: TextOverflow.ellipsis,
-                      )),
-                    ),
-                  ],
-                ),
+                      ),
+                      SizedBox(width: 16 * scale),
+                      Expanded(
+                        child: isEditing
+                            ? Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: controller.phoneEditingController,
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 16 * scale,
+                                        fontWeight: FontWeight.w400,
+                                        color: AppColors.primaryText,
+                                        letterSpacing: 0.32 * scale,
+                                      ),
+                                      decoration: InputDecoration(
+                                        border: InputBorder.none,
+                                        hintText: 'Enter phone number',
+                                        hintStyle: TextStyle(
+                                          color: AppColors.secondaryText,
+                                          fontSize: 16 * scale,
+                                        ),
+                                        contentPadding: EdgeInsets.zero,
+                                      ),
+                                      keyboardType: TextInputType.phone,
+                                      autofocus: true,
+                                    ),
+                                  ),
+                                  SizedBox(width: 8 * scale),
+                                  GestureDetector(
+                                    onTap: controller.savePhoneNumber,
+                                    child: Container(
+                                      padding: EdgeInsets.all(4 * scale),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary,
+                                        borderRadius: BorderRadius.circular(4 * scale),
+                                      ),
+                                      child: Icon(
+                                        Icons.check,
+                                        size: 18 * scale,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(width: 4 * scale),
+                                  GestureDetector(
+                                    onTap: controller.cancelEditingPhone,
+                                    child: Container(
+                                      padding: EdgeInsets.all(4 * scale),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.error,
+                                        borderRadius: BorderRadius.circular(4 * scale),
+                                      ),
+                                      child: Icon(
+                                        Icons.close,
+                                        size: 18 * scale,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      textAlign: TextAlign.end,
+                                      controller.user.value?.phone ?? 'N/A',
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 16 * scale,
+                                        fontWeight: FontWeight.w400,
+                                        color: AppColors.secondaryText,
+                                        letterSpacing: 0.32 * scale,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  SizedBox(width: 8 * scale),
+                                  GestureDetector(
+                                    onTap: controller.startEditingPhone,
+                                    child: Container(
+                                      padding: EdgeInsets.all(4 * scale),
+                                      decoration: BoxDecoration(
+                                        color: Colors.transparent,
+                                        borderRadius: BorderRadius.circular(4 * scale),
+                                      ),
+                                      child: Icon(
+                                        Icons.edit,
+                                        size: 18 * scale,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ],
+                  );
+                }),
               ),
               
               // Total Withdraw Row

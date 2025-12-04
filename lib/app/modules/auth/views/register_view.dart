@@ -111,7 +111,7 @@ class RegisterView extends GetView<RegisterController> {
                         CustomTextField(
                           label: 'Phone',
                           hint: 'Write phone number',
-                          controller: TextEditingController(),
+                          controller: controller.phoneController,
                           isRequired: true,
                           keyboardType: TextInputType.phone,
                           validator: (value) {

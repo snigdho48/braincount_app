@@ -466,7 +466,7 @@ class WithdrawController extends GetxController {
           }
         } else {
           // Fallback: Reload balance from API if not in response
-          await loadBalance();
+        await loadBalance();
         }
         
         // Update pending withdrawal amount in balance history controller if available

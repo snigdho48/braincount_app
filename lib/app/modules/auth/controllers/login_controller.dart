@@ -92,8 +92,22 @@ class LoginController extends GetxController {
       // Obtain the auth details from the request
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
       
+      // Check if ID token is available
+      if (googleAuth.idToken == null) {
+        print('Error: Google ID token is null');
+        ErrorModal.show(
+          Get.context!,
+          title: 'Error',
+          message: 'Failed to get Google authentication token. Please try again.',
+        );
+        isGoogleLoading.value = false;
+        return;
+      }
+      
       // Send ID token to backend for verification
+      print('Google ID Token received, sending to backend...'); // Debug
       final response = await ApiService.googleSignIn(googleAuth.idToken!);
+      print('Backend response received: $response'); // Debug
 
       if (response['success'] == true) {
         await StorageService.saveToken(response['token']);
@@ -112,11 +126,23 @@ class LoginController extends GetxController {
         );
       }
     } catch (e) {
+      String errorMessage = 'Google sign in failed. Please try again.';
+      final errorStr = e.toString();
+      // Extract meaningful error message
+      if (errorStr.isNotEmpty) {
+        // Remove "Exception: " prefix if present
+        errorMessage = errorStr.replaceAll('Exception: ', '').trim();
+        // If error is too generic, use default message
+        if (errorMessage.isEmpty || errorMessage == 'null') {
+          errorMessage = 'Google sign in failed. Please try again.';
+        }
+      }
       ErrorModal.show(
         Get.context!,
         title: 'Error',
-        message: 'Google sign in failed. Please try again.',
+        message: errorMessage,
       );
+      print('Google Sign-In Error: $e'); // Debug print
     } finally {
       isGoogleLoading.value = false;
     }
