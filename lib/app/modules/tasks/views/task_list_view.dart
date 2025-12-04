@@ -536,11 +536,13 @@ class _TaskListViewState extends State<TaskListView> {
             
             // Show accepted tasks with Submit button
             if (task.isAccepted) {
-              return AcceptedTaskCard(
+              return Obx(() => AcceptedTaskCard(
                 task: task,
                 index: index,
                 onDetails: () => controller.goToTaskDetails(task),
-              );
+                onSubmit: () => controller.goToSubmission(task),
+                isLoading: controller.checkingLocationForTaskId.value == task.id,
+              ));
             }
             
             // Show SubmittedTaskCard for submitted/completed tasks (navigate directly)

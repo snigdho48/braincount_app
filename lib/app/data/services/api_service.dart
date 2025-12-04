@@ -479,7 +479,7 @@ class ApiService {
   }
 
   // Balance APIs
-  static Future<List<BalanceModel>> getBalanceHistory() async {
+  static Future<Map<String, dynamic>> getBalanceHistory() async {
     try {
       final token = await StorageService.getToken();
       if (token == null || token.isEmpty) {
@@ -498,15 +498,63 @@ class ApiService {
 
       return result.fold(
         (data) {
-          final transactions = data['transactions'] as List?;
-          if (transactions == null) return <BalanceModel>[];
+          final pendingBalance = (data['pending_balance'] ?? 0.0).toDouble();
+          final pendingWithdrawalAmount = (data['pending_withdrawal_amount'] ?? 0.0).toDouble();
           
-          return transactions
-              .map((tx) => BalanceModel.fromJson(tx))
-              .toList();
+          return {
+            'pending_balance': pendingBalance,
+            'pending_withdrawal_amount': pendingWithdrawalAmount,
+          };
         },
         (error) {
           String errorMsg = 'Failed to fetch balance history';
+          if (error is String && error.isNotEmpty) {
+            errorMsg = error;
+          } else {
+            errorMsg = error.toString();
+          }
+          throw Exception(errorMsg);
+        },
+      );
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // Withdrawal History API
+  static Future<Map<String, dynamic>> getWithdrawalHistory({int page = 1, int pageSize = 20}) async {
+    try {
+      final token = await StorageService.getToken();
+      if (token == null || token.isEmpty) {
+        throw Exception('Not authenticated. Please login again.');
+      }
+      
+      AppConfig.updateAuthHeaders(token);
+      
+      final result = await _request.send<Map<String, dynamic>>(
+        url: '/mobile/balance/withdrawal-history/?page=$page&page_size=$pageSize',
+        method: RequestType.GET,
+        maxRedirects: 5,
+        loader: false,
+      );
+
+      return result.fold(
+        (data) {
+          final withdrawals = data['withdrawals'] as List?;
+          final pendingAmount = (data['pending_amount'] ?? 0.0).toDouble();
+          return {
+            'withdrawals': withdrawals ?? <dynamic>[],
+            'pending_amount': pendingAmount,
+            'count': data['count'] ?? withdrawals?.length ?? 0,
+            'next': data['next'],
+            'previous': data['previous'],
+            'page': data['page'] ?? page,
+            'page_size': data['page_size'] ?? pageSize,
+            'total_pages': data['total_pages'] ?? 1,
+          };
+        },
+        (error) {
+          String errorMsg = 'Failed to fetch withdrawal history';
           if (error is String && error.isNotEmpty) {
             errorMsg = error;
           } else {

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
 import '../../../data/models/task_model.dart';
 import '../../../data/services/api_service.dart';
+import '../../../data/services/location_service.dart';
 import '../../../routes/app_routes.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../dashboard/controllers/dashboard_controller.dart';
 
 class TaskListController extends GetxController {
@@ -23,6 +26,9 @@ class TaskListController extends GetxController {
   
   // Expanded card tracking
   final expandedTaskId = Rxn<String>(); // Track which card is expanded
+  
+  // Location checking state - track which task is currently being checked
+  final checkingLocationForTaskId = Rxn<String>();
   
   // User data (reactive for API)
   final userName = 'NAFSIN RAHMAN'.obs;
@@ -94,6 +100,12 @@ class TaskListController extends GetxController {
       hasNextPage.value = response['next'] != null;
       
       applyFilter();
+      
+      // Clear any stale location checking state when tasks are loaded
+      // This prevents buttons from showing loading state incorrectly after task acceptance
+      if (reset) {
+        checkingLocationForTaskId.value = null;
+      }
       
       // Show success message if no tasks found (informational)
       if (tasks.isEmpty && selectedFilter.value != 'all' && reset) {
@@ -171,6 +183,8 @@ class TaskListController extends GetxController {
 
   void changeFilter(String filter) {
     selectedFilter.value = filter;
+    // Clear any stale loading states when filter changes
+    checkingLocationForTaskId.value = null;
     loadTasks();
   }
 
@@ -389,6 +403,9 @@ class TaskListController extends GetxController {
   // Accept/Reject task methods for task list
   Future<void> acceptTask(TaskModel task) async {
     try {
+      // Clear any existing loading states before accepting
+      checkingLocationForTaskId.value = null;
+      
       final response = await ApiService.acceptTask(task.id);
       
       if (response['success'] == true) {
@@ -505,6 +522,108 @@ class TaskListController extends GetxController {
         colorText: Colors.white,
       );
     }
+  }
+
+  /// Check location and navigate to submission for a task
+  /// Used by AcceptedTaskCard to check location before submission
+  void goToSubmission(TaskModel task) {
+    // Prevent multiple simultaneous calls for the same task
+    if (checkingLocationForTaskId.value == task.id) return;
+    
+    // Set loading state immediately so button shows loading
+    checkingLocationForTaskId.value = task.id;
+    
+    // Defer execution to next frame to avoid "Build scheduled during frame" error
+    SchedulerBinding.instance.addPostFrameCallback((_) async {
+       await _performLocationCheckAndNavigate(task);
+    });
+  }
+
+  Future<void> _performLocationCheckAndNavigate(TaskModel task) async {
+    try {
+      // Loading state is already set in goToSubmission()
+
+      // Check if billboard has location coordinates
+      final latitude = task.latitude;
+      final longitude = task.longitude;
+
+      if (latitude == null || longitude == null) {
+        // If no coordinates available, allow submission without location check
+        checkingLocationForTaskId.value = null;
+        await Future.delayed(const Duration(milliseconds: 100));
+        Get.toNamed(
+          AppRoutes.taskSubmission,
+          arguments: {'task': task},
+        );
+        return;
+      }
+
+      // Parse coordinates
+      final billboardLat = double.tryParse(latitude);
+      final billboardLng = double.tryParse(longitude);
+
+      if (billboardLat == null || billboardLng == null) {
+        // Invalid coordinates, allow submission without location check
+        checkingLocationForTaskId.value = null;
+        await Future.delayed(const Duration(milliseconds: 100));
+        Get.toNamed(
+          AppRoutes.taskSubmission,
+          arguments: {'task': task},
+        );
+        return;
+      }
+
+      // Small delay to ensure UI is stable before showing permission dialog
+      await Future.delayed(const Duration(milliseconds: 200));
+
+      // Check if user is within 10 meters of the billboard
+      final isWithinRadius = await LocationService.isWithinRadius(
+        targetLatitude: billboardLat,
+        targetLongitude: billboardLng,
+        radiusInMeters: 10.0,
+      );
+
+      checkingLocationForTaskId.value = null;
+
+      if (!isWithinRadius) {
+        // Small delay before showing snackbar
+        await Future.delayed(const Duration(milliseconds: 100));
+        
+        // Show toast message to go near the billboard
+        Get.snackbar(
+          'Location Required',
+          'Please go within 10 meters of the billboard to submit this task',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: AppColors.error,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+          icon: const Icon(Icons.location_off, color: Colors.white),
+        );
+        return;
+      }
+
+      // Small delay before navigation
+      await Future.delayed(const Duration(milliseconds: 100));
+      
+      // User is within radius, navigate to submission page
+      Get.toNamed(
+        AppRoutes.taskSubmission,
+        arguments: {'task': task},
+      );
+    } catch (e) {
+      checkingLocationForTaskId.value = null;
+      // Error occurred, allow submission anyway
+      await Future.delayed(const Duration(milliseconds: 100));
+      Get.toNamed(
+        AppRoutes.taskSubmission,
+        arguments: {'task': task},
+      );
+    }
+  }
+
+  /// Check if location is being checked for a specific task
+  bool isCheckingLocation(String taskId) {
+    return checkingLocationForTaskId.value == taskId;
   }
 }
 

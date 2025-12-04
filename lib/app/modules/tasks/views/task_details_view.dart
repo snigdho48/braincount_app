@@ -323,11 +323,12 @@ class TaskDetailsView extends GetView<TaskDetailsController> {
                             }
                             
                             // Show Submit Task button after accepting
-                            return CustomButton(
+                            return Obx(() => CustomButton(
                               text: 'Submit Task',
                               onPressed: controller.goToSubmission,
                               icon: Icons.camera_alt,
-                            );
+                              isLoading: controller.isCheckingLocation.value,
+                            ));
                           }),
                         ],
                       ],

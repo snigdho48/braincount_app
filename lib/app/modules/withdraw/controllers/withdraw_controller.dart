@@ -8,6 +8,8 @@ import '../../../data/models/bank_account_model.dart';
 import '../../../data/models/mobile_banking_model.dart';
 import '../../../widgets/error_modal.dart';
 import '../../../widgets/success_modal.dart';
+import '../../dashboard/controllers/dashboard_controller.dart';
+import '../../balance/controllers/balance_history_controller.dart';
 
 class WithdrawController extends GetxController {
   final amountController = TextEditingController();
@@ -439,8 +441,55 @@ class WithdrawController extends GetxController {
       );
       
       if (response['success'] == true) {
-        // Reload balance from API
-        await loadBalance();
+        // Update balance immediately from backend response
+        final updatedBalance = response['updated_balance'] as double?;
+        final pendingWithdrawalAmount = response['pending_withdrawal_amount'] as double?;
+        
+        if (updatedBalance != null) {
+          availableBalance.value = updatedBalance;
+          
+          // Update user balance in storage immediately
+          final user = await StorageService.getUser();
+          if (user != null) {
+            final updatedUser = user.copyWith(balance: updatedBalance);
+            await StorageService.saveUser(updatedUser);
+          }
+        } else {
+          // Fallback: Reload balance from API if not in response
+          await loadBalance();
+        }
+        
+        // Update pending withdrawal amount in balance history controller if available
+        if (pendingWithdrawalAmount != null) {
+          try {
+            if (Get.isRegistered<BalanceHistoryController>()) {
+              final balanceHistoryController = Get.find<BalanceHistoryController>();
+              balanceHistoryController.pendingAmount.value = pendingWithdrawalAmount;
+            }
+          } catch (e) {
+            // Balance history controller not found or error, continue anyway
+          }
+        }
+        
+        // Refresh dashboard if controller exists
+        try {
+          if (Get.isRegistered<DashboardController>()) {
+            final dashboardController = Get.find<DashboardController>();
+            await dashboardController.loadDashboardData();
+          }
+        } catch (e) {
+          // Dashboard controller not found or error, continue anyway
+        }
+        
+        // Refresh balance history if controller exists (to get latest transactions)
+        try {
+          if (Get.isRegistered<BalanceHistoryController>()) {
+            final balanceHistoryController = Get.find<BalanceHistoryController>();
+            await balanceHistoryController.refreshTransactions();
+          }
+        } catch (e) {
+          // Balance history controller not found or error, continue anyway
+        }
         
         // Clear form
         amountController.clear();

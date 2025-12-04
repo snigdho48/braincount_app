@@ -105,7 +105,7 @@ class BalanceHistoryView extends GetView<BalanceHistoryController> {
                           text: TextSpan(
                             children: [
                               TextSpan(
-                                text: controller.totalWithdrawn.value.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},'),
+                                text: controller.availableBalance.value.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},'),
                                 style: TextStyle(
                                   fontFamily: 'BebasNeue',
                                   fontSize: 48 * scale,
@@ -157,41 +157,52 @@ class BalanceHistoryView extends GetView<BalanceHistoryController> {
             Expanded(
               child: Obx(() {
                 if (controller.isLoading.value) {
-                  return Container(); // Maintain layout structure while global loader shows
+                  return Center(
+                    child: CircularProgressIndicator(
+                      valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                    ),
+                  );
                 }
                 
                 return SingleChildScrollView(
                   child: Column(
                     children: [
-                      // History Section (Collapsible)
-                      _buildCollapsibleSection(
-                        title: 'History:',
-                        isExpanded: controller.isHistoryExpanded,
-                        onToggle: controller.toggleHistory,
-                        scale: scale,
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 16 * scale),
-                          child: _buildStatsSection(scale),
-                        ),
+                      // Stats Section (Always visible)
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16 * scale),
+                        child: _buildStatsSection(scale),
                       ),
 
                       SizedBox(height: 30 * scale),
 
-                      // Withdraw History Section (Collapsible)
-                      _buildCollapsibleSection(
-                        title: 'Withdraw History:',
-                        isExpanded: controller.isWithdrawHistoryExpanded,
-                        onToggle: controller.toggleWithdrawHistory,
-                        scale: scale,
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 16 * scale),
-                          child: _buildWithdrawHistoryList(scale),
+                        // Withdraw History Section (Collapsible)
+                        _buildCollapsibleSection(
+                          title: 'Withdraw History:',
+                          isExpanded: controller.isWithdrawHistoryExpanded,
+                          onToggle: controller.toggleWithdrawHistory,
+                          scale: scale,
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 16 * scale),
+                            child: Column(
+                              children: [
+                                _buildWithdrawHistoryList(scale),
+                                // Loading more indicator for withdrawals
+                                if (controller.isLoadingMoreWithdrawals.value)
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 20 * scale),
+                                    child: CircularProgressIndicator(
+                                      valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
 
-                      SizedBox(height: 100 * scale + MediaQuery.of(context).padding.bottom),  // Bottom nav + device nav
-                    ],
-                  ),
+
+                        SizedBox(height: 100 * scale + MediaQuery.of(context).padding.bottom),  // Bottom nav + device nav
+                      ],
+                    ),
                 );
               }),
             )
@@ -302,7 +313,10 @@ class BalanceHistoryView extends GetView<BalanceHistoryController> {
 
   Widget _buildWithdrawHistoryList(double scale) {
     return Obx(() {
-      if (controller.transactions.isEmpty) {
+      // Use withdrawal transactions from controller (loaded from backend-only endpoint)
+      final withdrawals = controller.withdrawalTransactions;
+      
+      if (withdrawals.isEmpty) {
         return SizedBox(
           width: 360 * scale,
           height: 186 * scale,
@@ -318,23 +332,38 @@ class BalanceHistoryView extends GetView<BalanceHistoryController> {
         );
       }
       
-      return SizedBox(
-        width: 360 * scale,
-        child: Column(
-          children: List.generate(
-            controller.transactions.length > 3 ? 3 : controller.transactions.length,
-            (index) {
-              final transaction = controller.transactions[index];
-              final isFirst = index == 0;
-              final isLast = index == (controller.transactions.length > 3 ? 2 : controller.transactions.length - 1);
-              
-              return Column(
-                children: [
-                  if (index > 0) SizedBox(height: 3 * scale),
-                  _buildTransactionCard(transaction, index, scale, isFirst: isFirst, isLast: isLast),
-                ],
-              );
-            },
+      return NotificationListener<ScrollNotification>(
+        onNotification: (ScrollNotification scrollInfo) {
+          if (scrollInfo is ScrollEndNotification) {
+            final metrics = scrollInfo.metrics;
+            // Load more when user scrolls near the bottom (within 100 pixels)
+            if (!controller.isLoadingMoreWithdrawals.value &&
+                controller.hasMoreWithdrawalPages &&
+                metrics.pixels >= metrics.maxScrollExtent - 100) {
+              // User scrolled near bottom, load more withdrawals
+              controller.loadMoreWithdrawalHistory();
+            }
+          }
+          return false;
+        },
+        child: SizedBox(
+          width: 360 * scale,
+          child: Column(
+            children: List.generate(
+              withdrawals.length,
+              (index) {
+                final transaction = withdrawals[index];
+                final isFirst = index == 0;
+                final isLast = index == withdrawals.length - 1;
+                
+                return Column(
+                  children: [
+                    if (index > 0) SizedBox(height: 3 * scale),
+                    _buildTransactionCard(transaction, index, scale, isFirst: isFirst, isLast: isLast),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       );
@@ -411,16 +440,48 @@ class BalanceHistoryView extends GetView<BalanceHistoryController> {
             ),
           ),
           SizedBox(height: 3 * scale),
-          Text(
-            'Date: ${transaction.date.day.toString().padLeft(2, '0')}/${transaction.date.month.toString().padLeft(2, '0')}/${transaction.date.year.toString().substring(2, 4)}',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontWeight: FontWeight.w300,
-              fontSize: 8 * scale,
-              color: AppColors.secondaryText.withOpacity(0.7),
-              letterSpacing: 0.16 * scale,
-              height: 1.25,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Date: ${transaction.date.day.toString().padLeft(2, '0')}/${transaction.date.month.toString().padLeft(2, '0')}/${transaction.date.year.toString().substring(2, 4)}',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontWeight: FontWeight.w300,
+                  fontSize: 8 * scale,
+                  color: AppColors.secondaryText.withOpacity(0.7),
+                  letterSpacing: 0.16 * scale,
+                  height: 1.25,
+                ),
+              ),
+              // Show status for withdrawal transactions
+              if (transaction.type == 'withdrawal')
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 8 * scale, vertical: 2 * scale),
+                  decoration: BoxDecoration(
+                    color: transaction.status == 'paid'
+                        ? Colors.green.withOpacity(0.2)
+                        : transaction.status == 'rejected'
+                            ? Colors.red.withOpacity(0.2)
+                            : Colors.orange.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(4 * scale),
+                  ),
+                  child: Text(
+                    transaction.status.toUpperCase(),
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontWeight: FontWeight.w600,
+                      fontSize: 8 * scale,
+                      color: transaction.status == 'paid'
+                          ? Colors.green
+                          : transaction.status == 'rejected'
+                              ? Colors.red
+                              : Colors.orange,
+                      letterSpacing: 0.16 * scale,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ),

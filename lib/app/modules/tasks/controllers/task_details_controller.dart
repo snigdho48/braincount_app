@@ -1,8 +1,11 @@
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import '../../../data/models/task_model.dart';
 import '../../../data/services/api_service.dart';
+import '../../../data/services/location_service.dart';
 import '../../../routes/app_routes.dart';
+import '../../../core/theme/app_colors.dart';
 import 'task_list_controller.dart';
 import '../../dashboard/controllers/dashboard_controller.dart';
 
@@ -11,6 +14,7 @@ class TaskDetailsController extends GetxController {
   final isLoading = false.obs;
   final isTaskAccepted = false.obs; // Track if pending task is accepted
   final submission = Rxn<Map<String, dynamic>>(); // Store submission data if available
+  final isCheckingLocation = false.obs; // Track location check state
 
   @override
   void onInit() {
@@ -201,10 +205,114 @@ class TaskDetailsController extends GetxController {
   }
 
   void goToSubmission() {
-    Get.toNamed(
-      AppRoutes.taskSubmission,
-      arguments: {'task': task.value},
-    );
+    if (task.value == null) return;
+    
+    // Prevent multiple simultaneous calls
+    if (isCheckingLocation.value) return;
+    
+    // Defer everything to avoid "Build scheduled during frame" error
+    // First, wait for the current frame to complete
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      // Then set loading state after frame completes
+      isCheckingLocation.value = true;
+      
+      // Wait for another frame to ensure loading state rebuild completes
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        // Now perform location check after all builds are complete
+        Future.microtask(() async {
+          await Future.delayed(const Duration(milliseconds: 100));
+          await _performLocationCheckAndNavigate();
+        });
+      });
+    });
+  }
+
+  Future<void> _performLocationCheckAndNavigate() async {
+    if (task.value == null) return;
+    
+    // Loading state is already set in goToSubmission()
+    try {
+
+      // Check if billboard has location coordinates
+      final latitude = task.value!.latitude;
+      final longitude = task.value!.longitude;
+
+      if (latitude == null || longitude == null) {
+        // If no coordinates available, allow submission without location check
+        await Future.delayed(const Duration(milliseconds: 100));
+        isCheckingLocation.value = false;
+        await Future.delayed(const Duration(milliseconds: 100));
+        Get.toNamed(
+          AppRoutes.taskSubmission,
+          arguments: {'task': task.value},
+        );
+        return;
+      }
+
+      // Parse coordinates
+      final billboardLat = double.tryParse(latitude);
+      final billboardLng = double.tryParse(longitude);
+
+      if (billboardLat == null || billboardLng == null) {
+        // Invalid coordinates, allow submission without location check
+        await Future.delayed(const Duration(milliseconds: 100));
+        isCheckingLocation.value = false;
+        await Future.delayed(const Duration(milliseconds: 100));
+        Get.toNamed(
+          AppRoutes.taskSubmission,
+          arguments: {'task': task.value},
+        );
+        return;
+      }
+
+      // Longer delay to ensure UI is completely stable and out of build phase
+      // before showing permission dialog (which can trigger state changes)
+      await Future.delayed(const Duration(milliseconds: 300));
+
+      // Check if user is within 10 meters of the billboard
+      // This will request location permission if not already granted
+      final isWithinRadius = await LocationService.isWithinRadius(
+        targetLatitude: billboardLat,
+        targetLongitude: billboardLng,
+        radiusInMeters: 10.0,
+      );
+
+      // Clear loading state after a small delay to allow current operations to complete
+      await Future.delayed(const Duration(milliseconds: 50));
+      isCheckingLocation.value = false;
+
+      // Wait a bit more before showing UI updates to avoid build conflicts
+      await Future.delayed(const Duration(milliseconds: 100));
+
+      if (!isWithinRadius) {
+        // Show toast message to go near the billboard
+        Get.snackbar(
+          'Location Required',
+          'Please go within 10 meters of the billboard to submit this task',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: AppColors.error,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+          icon: const Icon(Icons.location_off, color: Colors.white),
+        );
+        return;
+      }
+
+      // User is within radius, navigate to submission page
+      Get.toNamed(
+        AppRoutes.taskSubmission,
+        arguments: {'task': task.value},
+      );
+    } catch (e) {
+      // Error occurred, allow submission anyway
+      await Future.delayed(const Duration(milliseconds: 100));
+      isCheckingLocation.value = false;
+      await Future.delayed(const Duration(milliseconds: 100));
+      Get.toNamed(
+        AppRoutes.taskSubmission,
+        arguments: {'task': task.value},
+      );
+    }
   }
 }
 

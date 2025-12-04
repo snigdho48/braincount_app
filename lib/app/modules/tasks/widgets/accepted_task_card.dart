@@ -6,18 +6,21 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../data/models/task_model.dart';
 import '../../../data/services/theme_service.dart';
-import '../../../routes/app_routes.dart';
 
 class AcceptedTaskCard extends StatelessWidget {
   final TaskModel task;
   final int index;
   final VoidCallback? onDetails;
+  final VoidCallback? onSubmit; // Callback for submit action
+  final bool isLoading; // Loading state for submit button
 
   const AcceptedTaskCard({
     super.key,
     required this.task,
     required this.index,
     this.onDetails,
+    this.onSubmit,
+    this.isLoading = false,
   });
 
   @override
@@ -175,43 +178,52 @@ class AcceptedTaskCard extends StatelessWidget {
                 
                 // Submit Task Button
                 GestureDetector(
-                  onTap: () {
-                    Get.toNamed(
-                      AppRoutes.taskSubmission,
-                      arguments: {'task': task},
-                    );
-                  },
-                  child: Container(
-                    height: Responsive.sp(40),
-                    decoration: BoxDecoration(
-                      gradient: AppColors.primaryGradient,
-                      borderRadius: BorderRadius.circular(Responsive.sp(8)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withOpacity(0.3),
-                          blurRadius: 8,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.camera_alt,
-                          color: Colors.white,
-                          size: Responsive.sp(18),
-                        ),
-                        SizedBox(width: Responsive.sp(8)),
-                        Text(
-                          'Submit Task',
-                          style: TextStyle(
-                            fontSize: Responsive.fontSize(14),
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                  onTap: isLoading ? null : onSubmit,
+                  child: Opacity(
+                    opacity: isLoading ? 0.6 : 1.0,
+                    child: Container(
+                      height: Responsive.sp(40),
+                      decoration: BoxDecoration(
+                        gradient: AppColors.primaryGradient,
+                        borderRadius: BorderRadius.circular(Responsive.sp(8)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primary.withOpacity(0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 4),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: isLoading
+                            ? [
+                                SizedBox(
+                                  width: Responsive.sp(18),
+                                  height: Responsive.sp(18),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                  ),
+                                ),
+                              ]
+                            : [
+                                Icon(
+                                  Icons.camera_alt,
+                                  color: Colors.white,
+                                  size: Responsive.sp(18),
+                                ),
+                                SizedBox(width: Responsive.sp(8)),
+                                Text(
+                                  'Submit Task',
+                                  style: TextStyle(
+                                    fontSize: Responsive.fontSize(14),
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                      ),
                     ),
                   ),
                 ),
