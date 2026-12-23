@@ -6,6 +6,7 @@ import '../../../data/services/api_service.dart';
 import '../../../data/services/location_service.dart';
 import '../../../routes/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/config/app_config.dart';
 import 'task_list_controller.dart';
 import '../../dashboard/controllers/dashboard_controller.dart';
 
@@ -254,6 +255,7 @@ class TaskDetailsController extends GetxController {
       final billboardLng = double.tryParse(longitude);
 
       if (billboardLat == null || billboardLng == null) {
+        isCheckingLocation.value = false; // don't leave the spinner running
         Get.snackbar(
           'Error',
           'Invalid location coordinates',
@@ -270,13 +272,15 @@ class TaskDetailsController extends GetxController {
       // before showing permission dialog (which can trigger state changes)
       await Future.delayed(const Duration(milliseconds: 300));
 
-      // Check if user is within 10 meters of the billboard
-      // This will request location permission if not already granted
-      final isWithinRadius = await LocationService.isWithinRadius(
-        targetLatitude: billboardLat,
-        targetLongitude: billboardLng,
-        radiusInMeters: 10.0,
-      );
+      // Check the worker is near the billboard, using GPS only (IP location is too coarse).
+      // This will request location permission if not already granted.
+      // The server repeats this check on submit; this one just gives early feedback.
+      const radius = AppConfig.taskSubmissionRadiusMeters;
+      final gps = await LocationService.getGpsLocation();
+      final distance = gps == null
+          ? null
+          : LocationService.calculateDistance(
+              gps.latitude, gps.longitude, billboardLat, billboardLng);
 
       // Clear loading state after a small delay to allow current operations to complete
       await Future.delayed(const Duration(milliseconds: 50));
@@ -285,15 +289,27 @@ class TaskDetailsController extends GetxController {
       // Wait a bit more before showing UI updates to avoid build conflicts
       await Future.delayed(const Duration(milliseconds: 100));
 
-      if (!isWithinRadius) {
-        // Show toast message to go near the billboard
+      if (distance == null) {
         Get.snackbar(
           'Location Required',
-          'Please go within 10 meters of the billboard to submit this task',
+          'Turn on location (GPS) and allow BrainCount to use it to submit this task',
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: AppColors.error,
           colorText: Colors.white,
-          duration: const Duration(seconds: 3),
+          duration: const Duration(seconds: 4),
+          icon: const Icon(Icons.location_off, color: Colors.white),
+        );
+        return;
+      }
+
+      if (distance > radius) {
+        Get.snackbar(
+          'Too Far From Billboard',
+          'You are about ${distance.round()} m away. Go within ${radius.round()} m of the billboard to submit this task',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: AppColors.error,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 4),
           icon: const Icon(Icons.location_off, color: Colors.white),
         );
         return;

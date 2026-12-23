@@ -1,14 +1,18 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:braincount/app/data/services/theme_service.dart';
 import 'package:braincount/app/widgets/brain_loader.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:get/get.dart';
+import 'package:http/http.dart' as http;
 import 'package:one_request/one_request.dart';
 import '../../data/services/storage_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:braincount/firebase_options.dart';
+import '../../routes/app_routes.dart';
 
 
 class AppConfig {
@@ -28,38 +32,35 @@ class AppConfig {
     }
   }
 
-  // API Configuration
-  static const String _productionBaseUrl = 'https://dev.bc.reachableads.com/api';
-  static const String _localBaseUrl = 'http://192.168.68.55:8000/api';
-  // Update this with your current ngrok URL (ngrok URLs change on restart)
-  static const String _ngrokBaseUrl = 'https://6197e15c60a5.ngrok-free.app/api';
-  
-  // Configuration: 'production', 'local', or 'ngrok'
-  // Set to 'production' for live app, 'local' for local development, or 'ngrok' for ngrok tunnel
-  static const String _environment = 'local';
-  
-  static String get baseUrl {
-    switch (_environment) {
-      case 'production':
-        return _productionBaseUrl;
-      case 'ngrok':
-        return _ngrokBaseUrl;
-      case 'local':
-      default:
-        return _localBaseUrl;
-    }
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://api.braincount.net/api',
+  );
+
+  static Completer<bool>? _refreshCompleter;
+
+  /// Workers must be within this distance (meters) of the billboard to submit a task.
+  /// Keep in sync with TASK_SUBMISSION_MAX_DISTANCE_METERS on the server (the server is the real check).
+  static const double taskSubmissionRadiusMeters = 100.0;
+
+  /// Incremented by the OneRequest error handler on every 401.
+  /// ApiService compares it before/after a request to know it should refresh + retry.
+  static int _unauthorizedCount = 0;
+  static int get unauthorizedCount => _unauthorizedCount;
+
+  static Future<void> _forceLogout() async {
+    await StorageService.clearAll();
+    Get.offAllNamed(AppRoutes.login);
   }
 
   static void updateAuthHeaders(String token) {
-    // Headers for ngrok (free tier requires ngrok-skip-browser-warning)
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       'Authorization': 'Bearer $token',
     };
-    
-    // Add ngrok bypass header if using ngrok
-    if (_environment == 'ngrok') {
+
+    if (baseUrl.contains('ngrok')) {
       headers['ngrok-skip-browser-warning'] = 'true';
     }
     
@@ -74,6 +75,60 @@ class AppConfig {
       enableErrorOverlay: overlaySettings['errorOverlay'],
       enableSuccessOverlay: overlaySettings['successOverlay'],
     );
+  }
+
+  /// Refresh access token once for parallel 401s. Returns true if refreshed.
+  /// Only call this for authenticated requests (see ApiService._authedSend):
+  /// if there is no refresh token or the server rejects it, the user is sent to login.
+  static Future<bool> refreshSession() async {
+    if (_refreshCompleter != null) {
+      return _refreshCompleter!.future;
+    }
+    _refreshCompleter = Completer<bool>();
+    try {
+      final refresh = await StorageService.getRefreshToken();
+      if (refresh == null || refresh.isEmpty) {
+        // e.g. logged in on an old app build that never stored a refresh token
+        await _forceLogout();
+        _refreshCompleter!.complete(false);
+        return false;
+      }
+      final uri = Uri.parse('$baseUrl/auth/token/refresh/');
+      final resp = await http.post(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          if (baseUrl.contains('ngrok')) 'ngrok-skip-browser-warning': 'true',
+        },
+        body: jsonEncode({'refresh': refresh}),
+      );
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        final newToken = (data['token'] ?? data['access'])?.toString();
+        final newRefresh = data['refresh']?.toString();
+        if (newToken == null || newToken.isEmpty) {
+          _refreshCompleter!.complete(false);
+          return false;
+        }
+        await StorageService.saveToken(newToken);
+        if (newRefresh != null && newRefresh.isNotEmpty) {
+          await StorageService.saveRefreshToken(newRefresh);
+        }
+        updateAuthHeaders(newToken);
+        _refreshCompleter!.complete(true);
+        return true;
+      }
+      await _forceLogout();
+      _refreshCompleter!.complete(false);
+      return false;
+    } catch (_) {
+      // Network error while refreshing: keep the session, the next request can try again.
+      _refreshCompleter!.complete(false);
+      return false;
+    } finally {
+      _refreshCompleter = null;
+    }
   }
   
   /// Enable or disable global overlays
@@ -152,7 +207,7 @@ static Future<void> initializeTheme() async {
       progressColor: Colors.transparent,
       textColor: Colors.transparent, // Hide status text by making it transparent
       radius: 0.0, // No rounded corners
-      fontSize: 0.0, // Hide font size
+      fontSize: 0.1, // Hide font size (must be > 0)
       indicatorSize: 100.0, // Match your BrainLoader size
       contentPadding: EdgeInsets.zero, // No padding around indicator
       maskType: EasyLoadingMaskType.black, // Black overlay background
@@ -166,7 +221,7 @@ static Future<void> initializeTheme() async {
     // and background is fully transparent
     EasyLoading.instance
       ..textPadding = EdgeInsets.zero // Remove text padding
-      ..textStyle = const TextStyle(fontSize: 0, height: 0); // Hide text by making it 0 size
+      ..textStyle = const TextStyle(fontSize: 0.1, height: 0.01); // Hide text by making it 0 size
 
     // Set global base URL and initial headers (without auth token)
     // Auth token will be added via updateAuthHeaders() after login
@@ -175,14 +230,11 @@ static Future<void> initializeTheme() async {
       'Accept': 'application/json',
     };
     
-    // Add ngrok bypass header if using ngrok
-    if (_environment == 'ngrok') {
+    if (baseUrl.contains('ngrok')) {
       headers['ngrok-skip-browser-warning'] = 'true';
     }
-    
+
     OneRequest.configure(
-      // Uses baseUrl getter which switches between environments
-      // Set _environment to 'production', 'local', or 'ngrok'
       baseUrl: baseUrl,
       headers: headers,
       // Global overlay settings - set to false to disable overlays globally
@@ -191,6 +243,9 @@ static Future<void> initializeTheme() async {
       enableSuccessOverlay: false, // Set to false to disable success overlay globally
       enableErrorLogger: kDebugMode, // Enable error logging only in debug mode
       enableResponseLogger: kDebugMode, // Enable response logging only in debug mode (reduces log clutter)
+      // Keep 2.2.1 error text: no sanitizing/collapsing and no 220-char truncation.
+      sanitizeErrorMessages: false,
+      maxErrorMessageLength: 1 << 30,
     );
     
     // Verify logger is enabled (for debugging)
@@ -249,6 +304,11 @@ static Future<void> initializeTheme() async {
         }
         
         // If we still don't have a valid error message, use status-based defaults
+        if (status == 401) {
+          // ApiService._authedSend sees this, refreshes once and retries the request.
+          _unauthorizedCount++;
+        }
+
         if (errorMsg.trim().isEmpty || errorMsg == 'Network error occurred') {
           if (status == 401) {
             errorMsg = 'Authentication failed. Please login again.';

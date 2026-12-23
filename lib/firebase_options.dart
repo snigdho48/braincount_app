@@ -50,11 +50,11 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDtbTBT6x1Nco-WYU4CgRJXEpQRjc46uxE',
-    appId: '1:226170811222:android:6a473c02e0ea1bec775cf7',
-    messagingSenderId: '226170811222',
-    projectId: 'free-y-fi',
-    storageBucket: 'free-y-fi.firebasestorage.app',
+    apiKey: 'AIzaSyCFpNDz2uXBOIbi9OqcFspzMd3TZaAfG_8',
+    appId: '1:899348826001:android:14be2b2d59eb732d99bc30',
+    messagingSenderId: '899348826001',
+    projectId: 'braincount-79cd1',
+    storageBucket: 'braincount-79cd1.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
@@ -67,4 +67,5 @@ class DefaultFirebaseOptions {
     iosClientId: '226170811222-39a5g6ge7q45k2ffackv3lbr0i26l8b0.apps.googleusercontent.com',
     iosBundleId: 'org.braincount.braincount',
   );
+
 }

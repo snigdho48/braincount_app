@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
@@ -29,6 +31,8 @@ class TaskListController extends GetxController {
   
   // Location checking state - track which task is currently being checked
   final checkingLocationForTaskId = Rxn<String>();
+
+  Timer? _searchDebounce;
   
   // User data (reactive for API)
   final userName = 'NAFSIN RAHMAN'.obs;
@@ -64,6 +68,7 @@ class TaskListController extends GetxController {
 
   @override
   void onClose() {
+    _searchDebounce?.cancel();
     searchController.dispose();
     super.onClose();
   }
@@ -374,8 +379,11 @@ class TaskListController extends GetxController {
   }
 
   void searchTasks(String query) {
-    searchQuery.value = query;
-    applyFilter();
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      searchQuery.value = query;
+      applyFilter();
+    });
   }
 
   void clearSearch() {
@@ -621,8 +629,8 @@ class TaskListController extends GetxController {
         return;
       }
 
-      // Check if within 10 meters radius
-      bool isWithinRadius = distance <= 10.0;
+      // Check if within 100 meters radius
+      bool isWithinRadius = distance <= 100.0;
 
       checkingLocationForTaskId.value = null;
 
@@ -633,7 +641,7 @@ class TaskListController extends GetxController {
         // Show toast message to go near the billboard
         Get.snackbar(
           'Location Required',
-          'Please go within 10 meters of the billboard to submit this task',
+          'Please go within 100 meters of the billboard to submit this task',
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: AppColors.error,
           colorText: Colors.white,

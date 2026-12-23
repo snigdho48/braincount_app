@@ -85,7 +85,7 @@ class PendingTaskCard extends StatelessWidget {
                         children: [
                           // Task title
                           Text(
-                            'TASK: ${task.title}',
+                            (task.title.toUpperCase().startsWith('TASK:') ? task.title : 'TASK: ${task.title}'),
                             style: TextStyle(
                               fontSize: Responsive.fontSize(15),
                               fontWeight: FontWeight.bold,
@@ -148,7 +148,7 @@ class PendingTaskCard extends StatelessWidget {
                                     ),
                                     SizedBox(height: Responsive.sp(4)),
                                     Text(
-                                      'View: ${task.views}',
+                                      'Status: ${task.status.isEmpty ? 'Pending' : task.status[0].toUpperCase() + task.status.substring(1)}',
                                       style: TextStyle(
                                         fontSize: Responsive.fontSize(9),
                                         color: AppColors.primaryText,

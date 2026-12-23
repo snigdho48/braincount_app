@@ -1,49 +1,50 @@
 {
   "project_info": {
-    "project_number": "226170811222",
-    "project_id": "free-y-fi",
-    "storage_bucket": "free-y-fi.firebasestorage.app"
+    "project_number": "899348826001",
+    "project_id": "braincount-79cd1",
+    "storage_bucket": "braincount-79cd1.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:226170811222:android:6a473c02e0ea1bec775cf7",
+        "mobilesdk_app_id": "1:899348826001:android:14be2b2d59eb732d99bc30",
         "android_client_info": {
-          "package_name": "org.braincount.braincount"
+          "package_name": "org.braincount.net"
         }
       },
       "oauth_client": [
         {
-          "client_id": "226170811222-idq705371m591qensp2hqkvkj21fqkne.apps.googleusercontent.com",
+          "client_id": "899348826001-205gi0qvjlt0fik0tl4vh13rqi7ld8tt.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "org.braincount.braincount",
+            "package_name": "org.braincount.net",
+            "certificate_hash": "9a040b991abf4cbb9e4a688075f7c49edffa35dd"
+          }
+        },
+        {
+          "client_id": "899348826001-tt608l8bh25ufnnei4i222mucn3av4hr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "org.braincount.net",
             "certificate_hash": "3b6e1743cd0ab142112e168554d4a4e004099b67"
           }
         },
         {
-          "client_id": "226170811222-qok1mssuqp6s1hrepsjj8v9t4d6hlq1l.apps.googleusercontent.com",
+          "client_id": "899348826001-6np0m69ha74vetm2fqimuuef3ga1ckdb.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyDtbTBT6x1Nco-WYU4CgRJXEpQRjc46uxE"
+          "current_key": "AIzaSyCFpNDz2uXBOIbi9OqcFspzMd3TZaAfG_8"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "226170811222-qok1mssuqp6s1hrepsjj8v9t4d6hlq1l.apps.googleusercontent.com",
+              "client_id": "899348826001-6np0m69ha74vetm2fqimuuef3ga1ckdb.apps.googleusercontent.com",
               "client_type": 3
-            },
-            {
-              "client_id": "226170811222-39a5g6ge7q45k2ffackv3lbr0i26l8b0.apps.googleusercontent.com",
-              "client_type": 2,
-              "ios_info": {
-                "bundle_id": "org.braincount.braincount"
-              }
             }
           ]
         }

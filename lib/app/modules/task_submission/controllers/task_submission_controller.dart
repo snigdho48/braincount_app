@@ -4,6 +4,7 @@ import '../../../data/models/task_model.dart';
 import '../../../data/models/task_submission_model.dart';
 import '../../../data/services/camera_service.dart';
 import '../../../data/services/api_service.dart';
+import '../../../data/services/location_service.dart';
 import '../../../widgets/error_modal.dart';
 import '../../../widgets/success_modal.dart';
 import '../../tasks/controllers/task_list_controller.dart';
@@ -60,6 +61,7 @@ class TaskSubmissionController extends GetxController {
         final submissionImage = SubmissionImage(
           base64Data: base64Image,
           fileName: 'Picture${index + 1}',
+          slot: index,
           fileSize: fileSize,
           status: 'completed',
         );
@@ -113,11 +115,11 @@ class TaskSubmissionController extends GetxController {
       return;
     }
 
-    if (submittedImages.isEmpty) {
+    if (![0, 1, 2, 3].every(submittedImages.containsKey)) {
       ErrorModal.show(
         Get.context!,
         title: 'Validation Error',
-        message: 'Please upload at least one image',
+        message: 'Please upload all 4 photos: Far, Left, Right and Close',
       );
       return;
     }
@@ -125,17 +127,31 @@ class TaskSubmissionController extends GetxController {
     try {
       isSubmitting.value = true;
 
+      // GPS fix at submit time. The server rejects submissions that are
+      // not within AppConfig.taskSubmissionRadiusMeters of the billboard.
+      final gps = await LocationService.getGpsLocation();
+      if (gps == null) {
+        ErrorModal.show(
+          Get.context!,
+          title: 'Location Required',
+          message: 'Turn on location (GPS) and allow BrainCount to use it, then submit again.',
+        );
+        return;
+      }
+
       final submission = TaskSubmissionModel(
         taskId: task.value!.id,
         notes: notesController.text.trim().isEmpty
             ? null
             : notesController.text.trim(),
-        images: submittedImages.values.toList(),
+        images: (submittedImages.keys.toList()..sort()).map((k) => submittedImages[k]!).toList(),
         submittedAt: DateTime.now(),
         colourStatus: colourStatus.value,
         structureStatus: structureStatus.value,
         mediumStatus: mediumStatus.value,
         communicationStatus: communicationStatus.value,
+        latitude: gps.latitude,
+        longitude: gps.longitude,
       );
 
       final response = await ApiService.submitTask(submission);
@@ -183,10 +199,12 @@ class TaskSubmissionController extends GetxController {
         );
       }
     } catch (e) {
+      // Show the server's message (e.g. "You are about 250 m from the billboard...")
+      final msg = e.toString().replaceFirst('Exception: ', '').trim();
       ErrorModal.show(
         Get.context!,
-        title: 'Error',
-        message: 'An error occurred. Please try again.',
+        title: 'Submission Failed',
+        message: msg.isNotEmpty ? msg : 'An error occurred. Please try again.',
       );
     } finally {
       isSubmitting.value = false;

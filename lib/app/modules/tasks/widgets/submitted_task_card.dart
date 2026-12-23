@@ -82,7 +82,7 @@ class SubmittedTaskCard extends StatelessWidget {
                         children: [
                           // Task title
                           Text(
-                            'TASK: ${task.title}',
+                            (task.title.toUpperCase().startsWith('TASK:') ? task.title : 'TASK: ${task.title}'),
                             style: TextStyle(
                               fontSize: Responsive.fontSize(15),
                               fontWeight: FontWeight.bold,

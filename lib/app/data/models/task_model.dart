@@ -90,7 +90,10 @@ class TaskModel {
       submissionStatus: json['submission_status'] ?? json['submitted_status'] ?? json['payment_status'] ?? submission?['approval_status'],
       submittedStatus: json['submitted_status'] ?? json['submission_status'] ?? json['payment_status'] ?? submission?['approval_status'],
       submittedAt: parseDate(json['submitted_at']) ?? parseDate(submission?['submitted_at']),
-      isSubmitted: (json['is_submitted'] ?? false) || (submission != null && submission['submitted_at'] != null),
+      isSubmitted: (json['is_submitted'] ?? false) ||
+          (submission != null &&
+              submission['submitted_at'] != null &&
+              submission['approval_status'] != 'rejected'),
       // Status fields from submission
       colourStatus: submission?['colour_status'],
       structureStatus: submission?['structure_status'],

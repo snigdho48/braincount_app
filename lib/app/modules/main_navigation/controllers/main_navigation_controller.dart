@@ -13,7 +13,10 @@ class MainNavigationController extends GetxController {
     ever(currentIndex, (int index) {
       // If user navigates to dashboard (index 0) and wasn't there before
       if (index == 0 && _previousIndex != 0) {
-        _refreshDashboardSilently();
+        // Wait until the tab fade has finished so the refresh rebuild doesn't stutter it.
+        Future.delayed(const Duration(milliseconds: 220), () {
+          if (currentIndex.value == 0) _refreshDashboardSilently();
+        });
       }
       _previousIndex = index;
     });

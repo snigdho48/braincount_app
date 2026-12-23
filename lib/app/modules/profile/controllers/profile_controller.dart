@@ -81,6 +81,7 @@ class ProfileController extends GetxController {
   }
 
   Future<void> logout() async {
+    await ApiService.logout(); // blacklist the refresh token on the server first
     await StorageService.clearAll();
     Get.offAllNamed(AppRoutes.login);
   }

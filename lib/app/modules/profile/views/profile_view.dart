@@ -106,7 +106,7 @@ class ProfileView extends GetView<ProfileController> {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 16 * scale),
       child: GestureDetector(
-        onTap: controller.navigateToLogin,
+        onTap: controller.logout,
         child: Container(
           width: double.infinity,
           height: 50 * scale,

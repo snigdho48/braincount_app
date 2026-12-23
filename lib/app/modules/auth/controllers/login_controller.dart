@@ -16,7 +16,13 @@ class LoginController extends GetxController {
   final isLoading = false.obs;
   final isGoogleLoading = false.obs;
   final obscurePassword = true.obs;
-  final GoogleSignIn _googleSignIn = GoogleSignIn();
+  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
+  Future<void>? _googleSignInInit;
+
+  // google_sign_in 7.x requires initialize() to be called once before use.
+  Future<void> _ensureGoogleSignInInitialized() {
+    return _googleSignInInit ??= _googleSignIn.initialize();
+  }
 
   @override
   void onClose() {
@@ -41,15 +47,13 @@ class LoginController extends GetxController {
       );
 
       if (response['success'] == true) {
-        // Save token and user data
         await StorageService.saveToken(response['token']);
+        if (response['refresh'] != null) {
+          await StorageService.saveRefreshToken(response['refresh']);
+        }
         await StorageService.saveUser(UserModel.fromJson(response['user']));
         await StorageService.setLoggedIn(true);
-
-        // Update OneRequest headers with auth token
         AppConfig.updateAuthHeaders(response['token']);
-
-        // Navigate to home
         Get.offAllNamed(AppRoutes.home);
       } else {
         ErrorModal.show(
@@ -75,18 +79,25 @@ class LoginController extends GetxController {
       
       // Sign out first to force account picker (ignore errors if already signed out)
       try {
+        await _ensureGoogleSignInInitialized();
         await _googleSignIn.signOut();
       } catch (e) {
         // Ignore if already signed out
       }
       
+      await _ensureGoogleSignInInitialized();
+
       // Sign in with Google (will show account picker)
-      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-      
-      if (googleUser == null) {
-        // User cancelled the sign-in
-        isGoogleLoading.value = false;
-        return;
+      final GoogleSignInAccount googleUser;
+      try {
+        googleUser = await _googleSignIn.authenticate();
+      } on GoogleSignInException catch (e) {
+        if (e.code == GoogleSignInExceptionCode.canceled) {
+          // User cancelled the sign-in
+          isGoogleLoading.value = false;
+          return;
+        }
+        rethrow;
       }
 
       // Obtain the auth details from the request
@@ -111,12 +122,12 @@ class LoginController extends GetxController {
 
       if (response['success'] == true) {
         await StorageService.saveToken(response['token']);
+        if (response['refresh'] != null) {
+          await StorageService.saveRefreshToken(response['refresh']);
+        }
         await StorageService.saveUser(UserModel.fromJson(response['user']));
         await StorageService.setLoggedIn(true);
-
-        // Update OneRequest headers with auth token
         AppConfig.updateAuthHeaders(response['token']);
-
         Get.offAllNamed(AppRoutes.home);
       } else {
         ErrorModal.show(

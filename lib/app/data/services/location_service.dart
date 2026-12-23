@@ -90,6 +90,34 @@ class LocationService {
     }
   }
 
+  /// Get the device's GPS position only (no IP fallback).
+  /// Use this for anything that proves the user is physically somewhere
+  /// (IP location is city-level and must never pass a geofence).
+  /// Returns null if permission is denied, location is off, or GPS times out.
+  static Future<LocationResult?> getGpsLocation() async {
+    try {
+      PermissionStatus permissionStatus = await Permission.location.status;
+      if (!permissionStatus.isGranted && !permissionStatus.isLimited) {
+        permissionStatus = await Permission.location.request();
+      }
+      if (!permissionStatus.isGranted && !permissionStatus.isLimited) {
+        return null;
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        return null;
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+      return LocationResult.fromPosition(position);
+    } catch (e) {
+      return null;
+    }
+  }
+
   /// Get approximate location from IP address using GeoJS API
   /// Returns LocationResult with approximate coordinates, or null if failed
   /// Reference: https://get.geojs.io/v1/ip/geo.json

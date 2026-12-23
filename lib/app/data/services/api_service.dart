@@ -11,6 +11,38 @@ import 'storage_service.dart';
 class ApiService {
   static final OneRequest _request = OneRequest();
 
+  /// Runs an authenticated request. On 401 it refreshes the access token once
+  /// (AppConfig.refreshSession) and retries. If refresh is impossible the user is
+  /// sent to login. Do NOT use for login/register/google sign-in.
+  static Future<R> _authedSend<R>(Future<R> Function() call) async {
+    final before = AppConfig.unauthorizedCount;
+    final result = await call();
+    if (AppConfig.unauthorizedCount == before) return result;
+
+    final refreshed = await AppConfig.refreshSession();
+    if (!refreshed) return result;
+    return call();
+  }
+
+
+  /// Tells the server to blacklist the refresh token (POST /auth/logout/ {refresh}).
+  /// Best effort: never throws, so a network problem can't block logging out.
+  static Future<void> logout() async {
+    try {
+      final refresh = await StorageService.getRefreshToken();
+      if (refresh == null || refresh.isEmpty) return;
+      await _request
+          .send<Map<String, dynamic>>(
+            url: '/auth/logout/',
+            method: RequestType.POST,
+            body: {'refresh': refresh},
+            loader: false,
+          )
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // Ignore network/server errors; local logout still happens.
+    }
+  }
 
   // Auth APIs
   static Future<Map<String, dynamic>> login(String email, String password) async {
@@ -25,7 +57,21 @@ class ApiService {
       );
 
       return result.fold(
-        (data) {
+        ifLeft: (error) {
+          String errorMsg = 'Login failed';
+          if (error is String && error.isNotEmpty) {
+            errorMsg = error;
+          } else if (error is SocketException) {
+            errorMsg = 'Network error: ${error.toString()}';
+          } else {
+            errorMsg = error.toString();
+            if (errorMsg.isEmpty || errorMsg == 'null') {
+              errorMsg = 'Login failed. Please check your credentials.';
+            }
+          }
+          throw Exception(errorMsg);
+        },
+        ifRight: (data) {
           // Extract user ID from token if available
           String userId = '1';
           try {
@@ -78,7 +124,8 @@ class ApiService {
           
           return {
             'success': true,
-            'token': data['token'] ?? data['refresh'], // Use token field
+            'token': data['token'],
+            'refresh': data['refresh'],
             'user': {
               'id': userId,
               'name': displayName,
@@ -90,20 +137,6 @@ class ApiService {
               'balance': 0.0, // Will be fetched from dashboard
             },
           };
-        },
-        (error) {
-          String errorMsg = 'Login failed';
-          if (error is String && error.isNotEmpty) {
-            errorMsg = error;
-          } else if (error is SocketException) {
-            errorMsg = 'Network error: ${error.toString()}';
-          } else {
-            errorMsg = error.toString();
-            if (errorMsg.isEmpty || errorMsg == 'null') {
-              errorMsg = 'Login failed. Please check your credentials.';
-            }
-          }
-          throw Exception(errorMsg);
         },
       );
     } catch (e) {
@@ -135,12 +168,7 @@ class ApiService {
       );
 
       return result.fold(
-        (data) => {
-          'success': true,
-          'message': 'Registration successful',
-          'data': data,
-        },
-        (error) {
+        ifLeft: (error) {
           String errorMsg = 'Registration failed';
           if (error is String && error.isNotEmpty) {
             errorMsg = error;
@@ -148,6 +176,11 @@ class ApiService {
             errorMsg = error.toString();
           }
           throw Exception(errorMsg);
+        },
+        ifRight: (data) => {
+          'success': true,
+          'message': 'Registration successful',
+          'data': data,
         },
       );
     } catch (e) {
@@ -190,7 +223,7 @@ class ApiService {
     String newPassword,
   ) async {
     try {
-      final result = await _request.send<Map<String, dynamic>>(
+      final result = await _authedSend(() => _request.send<Map<String, dynamic>>(
         url: '/auth/users/change-password/',
         method: RequestType.POST,
         body: {
@@ -200,11 +233,10 @@ class ApiService {
         loader: true,
         maxRetries: 2,
         retryDelay: const Duration(seconds: 1),
-      );
+      ));
 
       return result.fold(
-        (data) => data,
-        (error) {
+        ifLeft: (error) {
           String errorMsg = 'Failed to change password';
           if (error is String && error.isNotEmpty) {
             errorMsg = error;
@@ -213,6 +245,7 @@ class ApiService {
           }
           throw Exception(errorMsg);
         },
+        ifRight: (data) => data,
       );
     } catch (e) {
       rethrow;
@@ -232,17 +265,16 @@ class ApiService {
         body['profile_image'] = profileImageBase64;
       }
 
-      final result = await _request.send<Map<String, dynamic>>(
+      final result = await _authedSend(() => _request.send<Map<String, dynamic>>(
         url: '/auth/users/update_me/',
         method: RequestType.PATCH,
         body: body,
         loader: true,
         maxRetries: 2,
         retryDelay: const Duration(seconds: 1),
-      );
+      ));
       return result.fold(
-        (data) => data,
-        (error) {
+        ifLeft: (error) {
           String errorMsg = 'Failed to update profile';
           if (error is String && error.isNotEmpty) {
             errorMsg = error;
@@ -251,6 +283,7 @@ class ApiService {
           }
           throw Exception(errorMsg);
         },
+        ifRight: (data) => data,
       );
     } catch (e) {
       rethrow;
@@ -268,18 +301,15 @@ class ApiService {
       // Ensure global headers are updated with current token
       AppConfig.updateAuthHeaders(token);
       
-      final result = await _request.send<Map<String, dynamic>>(
+      final result = await _authedSend(() => _request.send<Map<String, dynamic>>(
         url: '/mobile/dashboard/stats/',
         method: RequestType.GET,
         maxRedirects: 5,
         loader: false,
-      );
+      ));
 
       return result.fold(
-        (data) {
-          return DashboardStatsModel.fromJson(data);
-        },
-        (error) {
+        ifLeft: (error) {
           String errorMsg = 'Failed to fetch dashboard stats';
           if (error is String) {
             final trimmed = error.trim();
@@ -300,6 +330,9 @@ class ApiService {
           }
           throw Exception(errorMsg);
         },
+        ifRight: (data) {
+          return DashboardStatsModel.fromJson(data);
+        },
       );
     } catch (e) {
       rethrow;
@@ -317,25 +350,25 @@ class ApiService {
       // Ensure global headers are updated with current token
       AppConfig.updateAuthHeaders(token);
       
-      final result = await _request.send<Map<String, dynamic>>(
+      final result = await _authedSend(() => _request.send<Map<String, dynamic>>(
         url: '/mobile/dashboard/recent-tasks/',
         method: RequestType.GET,
         maxRedirects: 5,
         loader: false,
-      );
+      ));
 
       return result.fold(
-        (data) {
+        ifLeft: (error) {
+          // Silently return empty list on error
+          return <TaskModel>[];
+        },
+        ifRight: (data) {
           final recentTasks = data['recent_tasks'] as List?;
           if (recentTasks != null) {
             return recentTasks
                 .map((task) => TaskModel.fromJson(task as Map<String, dynamic>))
                 .toList();
           }
-          return <TaskModel>[];
-        },
-        (error) {
-          // Silently return empty list on error
           return <TaskModel>[];
         },
       );
@@ -356,18 +389,15 @@ class ApiService {
       // Ensure global headers are updated with current token
       AppConfig.updateAuthHeaders(token);
       
-      final result = await _request.send<Map<String, dynamic>>(
+      final result = await _authedSend(() => _request.send<Map<String, dynamic>>(
         url: '/mobile/tasks/$taskId/details/',
         method: RequestType.GET,
         maxRedirects: 5,
         loader: false,
-      );
+      ));
 
       return result.fold(
-        (data) {
-          return TaskModel.fromJson(data);
-        },
-        (error) {
+        ifLeft: (error) {
           String errorMsg = 'Failed to fetch task details';
           if (error is String) {
             final trimmed = error.trim();
@@ -386,6 +416,9 @@ class ApiService {
             errorMsg = 'Unable to connect to server. Please check your connection.';
           }
           throw Exception(errorMsg);
+        },
+        ifRight: (data) {
+          return TaskModel.fromJson(data);
         },
       );
     } catch (e) {
@@ -408,7 +441,7 @@ class ApiService {
       // Ensure global headers are updated with current token
       AppConfig.updateAuthHeaders(token);
       
-      final result = await _request.send<Map<String, dynamic>>(
+      final result = await _authedSend(() => _request.send<Map<String, dynamic>>(
         url: '/mobile/tasks/list/',
         method: RequestType.GET,
         queryParameters: {
@@ -418,13 +451,10 @@ class ApiService {
         },
         maxRedirects: 5,
         loader: showLoader && page == 1, // Only show loader on first page if requested
-      );
+      ));
 
       return result.fold(
-        (data) {
-          return data;
-        },
-        (error) {
+        ifLeft: (error) {
           String errorMsg = 'Failed to fetch tasks';
           if (error is String) {
             // Trim and check if not empty
@@ -446,6 +476,9 @@ class ApiService {
           }
           throw Exception(errorMsg);
         },
+        ifRight: (data) {
+          return data;
+        },
       );
     } catch (e) {
       rethrow;
@@ -463,16 +496,15 @@ class ApiService {
       // Ensure global headers are updated with current token
       AppConfig.updateAuthHeaders(token);
       
-      final result = await _request.send<Map<String, dynamic>>(
+      final result = await _authedSend(() => _request.send<Map<String, dynamic>>(
         url: '/mobile/tasks/$taskId/accept/',
         method: RequestType.POST,
         maxRedirects: 5,
         loader: false,
-      );
+      ));
 
       return result.fold(
-        (data) => data,
-        (error) {
+        ifLeft: (error) {
           String errorMsg = 'Failed to accept task';
           if (error is String && error.isNotEmpty) {
             errorMsg = error;
@@ -481,6 +513,7 @@ class ApiService {
           }
           throw Exception(errorMsg);
         },
+        ifRight: (data) => data,
       );
     } catch (e) {
       rethrow;
@@ -498,16 +531,15 @@ class ApiService {
       // Ensure global headers are updated with current token
       AppConfig.updateAuthHeaders(token);
       
-      final result = await _request.send<Map<String, dynamic>>(
+      final result = await _authedSend(() => _request.send<Map<String, dynamic>>(
         url: '/mobile/tasks/$taskId/reject/',
         method: RequestType.POST,
         maxRedirects: 5,
         loader: false,
-      );
+      ));
 
       return result.fold(
-        (data) => data,
-        (error) {
+        ifLeft: (error) {
           String errorMsg = 'Failed to reject task';
           if (error is String && error.isNotEmpty) {
             errorMsg = error;
@@ -516,6 +548,7 @@ class ApiService {
           }
           throw Exception(errorMsg);
         },
+        ifRight: (data) => data,
       );
     } catch (e) {
       rethrow;
@@ -545,7 +578,7 @@ class ApiService {
       // Map images based on position (assuming order: front, left, right, close)
       for (int i = 0; i < submission.images.length && i < 4; i++) {
         String? imageKey;
-        switch (i) {
+        switch (submission.images[i].slot ?? i) {
           case 0:
             imageKey = 'front_image';
             break;
@@ -567,7 +600,7 @@ class ApiService {
       // Ensure global headers are updated with current token
       AppConfig.updateAuthHeaders(token);
 
-      final result = await _request.send<Map<String, dynamic>>(
+      final result = await _authedSend(() => _request.send<Map<String, dynamic>>(
         url: '/mobile/task-submission/${submission.taskId}/submit/',
         method: RequestType.POST,
         body: {
@@ -578,14 +611,17 @@ class ApiService {
           if (submission.structureStatus != null) 'structure_status': submission.structureStatus,
           if (submission.mediumStatus != null) 'medium_status': submission.mediumStatus,
           if (submission.communicationStatus != null) 'communication_status': submission.communicationStatus,
+          // GPS position: required by the server's location check.
+          // Rounded to 8 decimals to fit the server's DecimalField.
+          if (submission.latitude != null) 'latitude': double.parse(submission.latitude!.toStringAsFixed(8)),
+          if (submission.longitude != null) 'longitude': double.parse(submission.longitude!.toStringAsFixed(8)),
         },
         maxRedirects: 5,
         loader: false,
-      );
+      ));
 
       return result.fold(
-        (data) => data,
-        (error) {
+        ifLeft: (error) {
           String errorMsg = 'Failed to submit task';
           if (error is String && error.isNotEmpty) {
             errorMsg = error;
@@ -594,6 +630,7 @@ class ApiService {
           }
           throw Exception(errorMsg);
         },
+        ifRight: (data) => data,
       );
     } catch (e) {
       rethrow;
@@ -611,24 +648,15 @@ class ApiService {
       // Ensure global headers are updated with current token
       AppConfig.updateAuthHeaders(token);
       
-      final result = await _request.send<Map<String, dynamic>>(
+      final result = await _authedSend(() => _request.send<Map<String, dynamic>>(
         url: '/mobile/balance/history/',
         method: RequestType.GET,
         maxRedirects: 5,
         loader: false,
-      );
+      ));
 
       return result.fold(
-        (data) {
-          final pendingBalance = (data['pending_balance'] ?? 0.0).toDouble();
-          final pendingWithdrawalAmount = (data['pending_withdrawal_amount'] ?? 0.0).toDouble();
-          
-          return {
-            'pending_balance': pendingBalance,
-            'pending_withdrawal_amount': pendingWithdrawalAmount,
-          };
-        },
-        (error) {
+        ifLeft: (error) {
           String errorMsg = 'Failed to fetch balance history';
           if (error is String && error.isNotEmpty) {
             errorMsg = error;
@@ -636,6 +664,15 @@ class ApiService {
             errorMsg = error.toString();
           }
           throw Exception(errorMsg);
+        },
+        ifRight: (data) {
+          final pendingBalance = (data['pending_balance'] ?? 0.0).toDouble();
+          final pendingWithdrawalAmount = (data['pending_withdrawal_amount'] ?? 0.0).toDouble();
+          
+          return {
+            'pending_balance': pendingBalance,
+            'pending_withdrawal_amount': pendingWithdrawalAmount,
+          };
         },
       );
     } catch (e) {
@@ -653,15 +690,24 @@ class ApiService {
       
       AppConfig.updateAuthHeaders(token);
       
-      final result = await _request.send<Map<String, dynamic>>(
+      final result = await _authedSend(() => _request.send<Map<String, dynamic>>(
         url: '/mobile/balance/withdrawal-history/?page=$page&page_size=$pageSize',
         method: RequestType.GET,
         maxRedirects: 5,
         loader: false,
-      );
+      ));
 
       return result.fold(
-        (data) {
+        ifLeft: (error) {
+          String errorMsg = 'Failed to fetch withdrawal history';
+          if (error is String && error.isNotEmpty) {
+            errorMsg = error;
+          } else {
+            errorMsg = error.toString();
+          }
+          throw Exception(errorMsg);
+        },
+        ifRight: (data) {
           final withdrawals = data['withdrawals'] as List?;
           final pendingAmount = (data['pending_amount'] ?? 0.0).toDouble();
           return {
@@ -674,15 +720,6 @@ class ApiService {
             'page_size': data['page_size'] ?? pageSize,
             'total_pages': data['total_pages'] ?? 1,
           };
-        },
-        (error) {
-          String errorMsg = 'Failed to fetch withdrawal history';
-          if (error is String && error.isNotEmpty) {
-            errorMsg = error;
-          } else {
-            errorMsg = error.toString();
-          }
-          throw Exception(errorMsg);
         },
       );
     } catch (e) {
@@ -720,7 +757,7 @@ class ApiService {
       // Ensure global headers are updated with current token
       AppConfig.updateAuthHeaders(token);
 
-      final result = await _request.send<Map<String, dynamic>>(
+      final result = await _authedSend(() => _request.send<Map<String, dynamic>>(
         url: '/mobile/withdraw/request/',
         method: RequestType.POST,
         body: {
@@ -731,11 +768,10 @@ class ApiService {
         },
         maxRedirects: 5,
         loader: false,
-      );
+      ));
 
       return result.fold(
-        (data) => data,
-        (error) {
+        ifLeft: (error) {
           String errorMsg = 'Failed to submit withdrawal request';
           if (error is String && error.isNotEmpty) {
             errorMsg = error;
@@ -744,6 +780,7 @@ class ApiService {
           }
           throw Exception(errorMsg);
         },
+        ifRight: (data) => data,
       );
     } catch (e) {
       rethrow;
@@ -765,7 +802,13 @@ static Future<Map<String, dynamic>> googleSignIn(String googleToken) async {
       );
 
       return response.fold(
-        (data) {
+        ifLeft: (error) {
+          print('[GoogleSignIn] API ERROR: $error');
+          final errorMsg =
+              error is String && error.isNotEmpty ? error : error.toString();
+          throw Exception(errorMsg);
+        },
+        ifRight: (data) {
           print('[GoogleSignIn] Response: $data');
 
           // Get backend user_id
@@ -807,6 +850,7 @@ static Future<Map<String, dynamic>> googleSignIn(String googleToken) async {
           return {
             'success': true,
             'token': data['token'],
+            'refresh': data['refresh'],
             'user': {
               'id': userId,
               'user_id': userId,
@@ -818,12 +862,6 @@ static Future<Map<String, dynamic>> googleSignIn(String googleToken) async {
               'balance': data['balance'] ?? 0.0,
             },
           };
-        },
-        (error) {
-          print('[GoogleSignIn] API ERROR: $error');
-          final errorMsg =
-              error is String && error.isNotEmpty ? error : error.toString();
-          throw Exception(errorMsg);
         },
       );
     } catch (e) {

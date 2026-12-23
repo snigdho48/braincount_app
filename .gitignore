@@ -46,3 +46,5 @@ app.*.map.json
 
 # Local package development
 /one_request/
+
+--obfuscate/

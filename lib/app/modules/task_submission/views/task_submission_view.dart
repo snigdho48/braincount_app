@@ -450,11 +450,12 @@ class TaskSubmissionView extends GetView<TaskSubmissionController> {
       return GestureDetector(
         onTap: hasImage ? null : () => controller.captureImage(index),
         child: DottedBorder(
-          color: AppColors.borderColor,
-          strokeWidth: 2,
-          dashPattern: [Responsive.sp(6), Responsive.sp(3)],
-          borderType: BorderType.RRect,
-          radius: Radius.circular(Responsive.radiusLg),
+          options: RoundedRectDottedBorderOptions(
+            color: AppColors.borderColor,
+            strokeWidth: 2,
+            dashPattern: [Responsive.sp(6), Responsive.sp(3)],
+            radius: Radius.circular(Responsive.radiusLg),
+          ),
           child: Container(
             width: Responsive.sp(70),
             height: Responsive.sp(70),

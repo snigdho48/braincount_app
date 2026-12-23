@@ -214,18 +214,24 @@ class _TaskListViewState extends State<TaskListView> {
           // Filter
           Row(
             children: [
-              Obx(() => Text(
-                    controller.currentFilter.value == 'all'
-                        ? 'All'
-                        : controller.currentFilter.value == 'pending'
-                            ? 'Pending'
-                            : 'Submitted',
-                    style: TextStyle(
-                      fontSize: Responsive.fontSize(12),
-                      color: const Color(0xFF838383),
-                      letterSpacing: 0.24,
-                    ),
-                  )),
+              Obx(() {
+                final f = controller.currentFilter.value;
+                final label = switch (f) {
+                  'all' => 'All',
+                  'pending' => 'Pending',
+                  'accepted' => 'Accepted',
+                  'submitted' => 'Submitted',
+                  _ => 'All',
+                };
+                return Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: Responsive.fontSize(12),
+                    color: const Color(0xFF838383),
+                    letterSpacing: 0.24,
+                  ),
+                );
+              }),
               SizedBox(width: Responsive.sp(11)),
               GestureDetector(
                 onTap: () => _showFilterModal(),
@@ -248,7 +254,6 @@ class _TaskListViewState extends State<TaskListView> {
   }
 
   Widget _buildTabFilters() {
-    final isDark = Get.find<ThemeService>().isDarkMode.value;
     final scale = Responsive.scaleWidth(393.0);
 
     return Container(
@@ -261,49 +266,52 @@ class _TaskListViewState extends State<TaskListView> {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(horizontal: Responsive.sp(10)),
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: Responsive.sp(10), vertical: Responsive.sp(4)),
-          decoration: BoxDecoration(
-            color: isDark ? Colors.transparent : const Color(0xFFFFFFFF).withOpacity(0.4),
-            borderRadius: BorderRadius.circular(Responsive.sp(8)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildTabItem(
-                'Task List',
-                Icons.list,
-                controller.selectedFilter.value == 'all',
-                () => controller.changeFilter('all'),
-                scale,
-              ),
-              SizedBox(width: 6 * scale),
-              _buildTabItem(
-                'Pending',
-                Icons.pending,
-                controller.selectedFilter.value == 'pending',
-                () => controller.changeFilter('pending'),
-                scale,
-              ),
-              SizedBox(width: 6 * scale),
-              _buildTabItem(
-                'Accepted',
-                Icons.task_alt,
-                controller.selectedFilter.value == 'accepted',
-                () => controller.changeFilter('accepted'),
-                scale,
-              ),
-              SizedBox(width: 6 * scale),
-              _buildTabItem(
-                'Submitted',
-                Icons.check_circle_outline,
-                controller.selectedFilter.value == 'submitted',
-                () => controller.changeFilter('submitted'),
-                scale,
-              ),
-            ],
-          ),
-        ),
+        child: Obx(() {
+          final isDark = Get.find<ThemeService>().isDarkMode.value;
+          return Container(
+            padding: EdgeInsets.symmetric(horizontal: Responsive.sp(10), vertical: Responsive.sp(4)),
+            decoration: BoxDecoration(
+              color: isDark ? Colors.transparent : const Color(0xFFFFFFFF).withOpacity(0.4),
+              borderRadius: BorderRadius.circular(Responsive.sp(8)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildTabItem(
+                  'Task List',
+                  Icons.list,
+                  controller.selectedFilter.value == 'all',
+                  () => controller.changeFilter('all'),
+                  scale,
+                ),
+                SizedBox(width: 6 * scale),
+                _buildTabItem(
+                  'Pending',
+                  Icons.pending,
+                  controller.selectedFilter.value == 'pending',
+                  () => controller.changeFilter('pending'),
+                  scale,
+                ),
+                SizedBox(width: 6 * scale),
+                _buildTabItem(
+                  'Accepted',
+                  Icons.task_alt,
+                  controller.selectedFilter.value == 'accepted',
+                  () => controller.changeFilter('accepted'),
+                  scale,
+                ),
+                SizedBox(width: 6 * scale),
+                _buildTabItem(
+                  'Submitted',
+                  Icons.check_circle_outline,
+                  controller.selectedFilter.value == 'submitted',
+                  () => controller.changeFilter('submitted'),
+                  scale,
+                ),
+              ],
+            ),
+          );
+        }),
       ),
     );
   }
@@ -493,6 +501,7 @@ class _TaskListViewState extends State<TaskListView> {
           padding: EdgeInsets.zero,
           shrinkWrap: false, // Allow ListView to scroll independently
           physics: const AlwaysScrollableScrollPhysics(), // Always allow scrolling
+          cacheExtent: 400,
           controller: _scrollController,
           itemCount: controller.filteredTasks.length + (controller.hasNextPage.value ? 1 : 0),
           itemBuilder: (context, index) {

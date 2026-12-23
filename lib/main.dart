@@ -6,6 +6,7 @@ import 'app/core/theme/app_theme.dart';
 import 'app/data/services/theme_service.dart';
 import 'app/routes/app_pages.dart';
 import 'app/routes/app_routes.dart';
+import 'app/core/transitions/app_transitions.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,8 +43,9 @@ class BrainCountApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       initialRoute: AppRoutes.splash, // Start with custom splash screen
       getPages: AppPages.routes,
-      defaultTransition: Transition.cupertino,
-      transitionDuration: const Duration(milliseconds: 300),
+      // Shared-axis glide by default; each GetPage sets its own customTransition.
+      customTransition: SharedAxisHorizontalTransition(),
+      transitionDuration: AppTransitionDurations.sharedAxis,
       builder: OneRequest.initLoading, // Initialize OneRequest loading overlay
     ));
   }

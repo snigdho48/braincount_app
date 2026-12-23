@@ -38,7 +38,7 @@ class StatsCard extends StatelessWidget {
               color: color.withOpacity(0.2),
               borderRadius: BorderRadius.circular(Responsive.radiusMd),
             ),
-            child: FaIcon(
+            child: Icon(
               icon,
               color: color,
               size: Responsive.sp(20),

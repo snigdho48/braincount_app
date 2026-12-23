@@ -10,6 +10,10 @@ class TaskSubmissionModel {
   final String? mediumStatus;     // good, degraded, critical
   final String? communicationStatus; // good, critical
 
+  // GPS position of the device at submit time (server checks it against the billboard)
+  final double? latitude;
+  final double? longitude;
+
   TaskSubmissionModel({
     required this.taskId,
     this.notes,
@@ -19,6 +23,8 @@ class TaskSubmissionModel {
     this.structureStatus,
     this.mediumStatus,
     this.communicationStatus,
+    this.latitude,
+    this.longitude,
   });
 
   Map<String, dynamic> toJson() {
@@ -31,6 +37,8 @@ class TaskSubmissionModel {
       'structure_status': structureStatus,
       'medium_status': mediumStatus,
       'communication_status': communicationStatus,
+      'latitude': latitude,
+      'longitude': longitude,
     };
   }
 
@@ -47,17 +55,21 @@ class TaskSubmissionModel {
       structureStatus: json['structure_status'],
       mediumStatus: json['medium_status'],
       communicationStatus: json['communication_status'],
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
     );
   }
 }
 
 class SubmissionImage {
+  final int? slot; // 0=front/far, 1=left, 2=right, 3=close
   final String base64Data;
   final String fileName;
   final int fileSize;
   final String status;
 
   SubmissionImage({
+    this.slot,
     required this.base64Data,
     required this.fileName,
     required this.fileSize,

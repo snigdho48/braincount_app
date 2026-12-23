@@ -74,7 +74,7 @@ class CustomTextField extends StatelessWidget {
             prefixIcon: prefixIcon != null
                 ? Padding(
                     padding: EdgeInsets.all(Responsive.sp(12)),
-                    child: FaIcon(
+                    child: Icon(
                       prefixIcon,
                       color: AppColors.secondaryText,
                       size: Responsive.iconSizeSm,

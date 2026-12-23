@@ -30,6 +30,7 @@ import '../modules/withdraw/views/withdraw_view.dart';
 import '../modules/withdraw/views/add_bank_view.dart';
 import '../modules/withdraw/views/add_new_bank_view.dart';
 import 'app_routes.dart';
+import '../core/transitions/app_transitions.dart';
 
 class AppPages {
   static final routes = [
@@ -37,81 +38,113 @@ class AppPages {
       name: AppRoutes.splash,
       page: () => const SplashView(),
       binding: SplashBinding(),
+      customTransition: ZoomFadeTransition(),
+      transitionDuration: AppTransitionDurations.zoomFade,
     ),
     GetPage(
       name: AppRoutes.login,
       page: () => const LoginView(),
       binding: LoginBinding(),
+      customTransition: ZoomFadeTransition(),
+      transitionDuration: AppTransitionDurations.zoomFade,
     ),
     GetPage(
       name: AppRoutes.register,
       page: () => const RegisterView(),
       binding: RegisterBinding(),
+      customTransition: ZoomFadeTransition(),
+      transitionDuration: AppTransitionDurations.zoomFade,
     ),
     GetPage(
       name: AppRoutes.otpVerification,
       page: () => const OtpView(),
       binding: OtpBinding(),
+      customTransition: ZoomFadeTransition(),
+      transitionDuration: AppTransitionDurations.zoomFade,
     ),
     GetPage(
       name: AppRoutes.forgotPassword,
       page: () => const ForgotPasswordView(),
       binding: ForgotPasswordBinding(),
+      customTransition: ZoomFadeTransition(),
+      transitionDuration: AppTransitionDurations.zoomFade,
     ),
     GetPage(
       name: AppRoutes.resetPassword,
       page: () => const ResetPasswordView(),
       binding: ResetPasswordBinding(),
+      customTransition: ZoomFadeTransition(),
+      transitionDuration: AppTransitionDurations.zoomFade,
     ),
     GetPage(
       name: AppRoutes.home,
       page: () => const MainNavigationView(),
       binding: MainNavigationBinding(),
+      customTransition: ZoomFadeTransition(),
+      transitionDuration: AppTransitionDurations.zoomFade,
     ),
     GetPage(
       name: AppRoutes.dashboard,
       page: () => const DashboardView(),
       binding: DashboardBinding(),
+      customTransition: ZoomFadeTransition(),
+      transitionDuration: AppTransitionDurations.zoomFade,
     ),
     GetPage(
       name: AppRoutes.taskList,
       page: () => const TaskListView(),
       binding: TaskListBinding(),
+      customTransition: SharedAxisHorizontalTransition(),
+      transitionDuration: AppTransitionDurations.sharedAxis,
     ),
     GetPage(
       name: AppRoutes.taskDetails,
       page: () => const TaskDetailsView(),
       binding: TaskDetailsBinding(),
+      customTransition: SlideUpSheetTransition(),
+      transitionDuration: AppTransitionDurations.slideUpSheet,
     ),
     GetPage(
       name: AppRoutes.taskSubmission,
       page: () => const TaskSubmissionView(),
       binding: TaskSubmissionBinding(),
+      customTransition: SlideUpSheetTransition(),
+      transitionDuration: AppTransitionDurations.slideUpSheet,
     ),
     GetPage(
       name: AppRoutes.profile,
       page: () => const ProfileView(),
       binding: ProfileBinding(),
+      customTransition: SlideUpSheetTransition(),
+      transitionDuration: AppTransitionDurations.slideUpSheet,
     ),
     GetPage(
       name: AppRoutes.balanceHistory,
       page: () => const BalanceHistoryView(),
       binding: BalanceHistoryBinding(),
+      customTransition: SlideUpSheetTransition(),
+      transitionDuration: AppTransitionDurations.slideUpSheet,
     ),
     GetPage(
       name: AppRoutes.withdraw,
       page: () => const WithdrawView(),
       binding: WithdrawBinding(),
+      customTransition: SlideUpSheetTransition(),
+      transitionDuration: AppTransitionDurations.slideUpSheet,
     ),
     GetPage(
       name: AppRoutes.addBank,
       page: () => const AddBankView(),
       binding: WithdrawBinding(),
+      customTransition: SlideUpSheetTransition(),
+      transitionDuration: AppTransitionDurations.slideUpSheet,
     ),
     GetPage(
       name: AppRoutes.addNewBank,
       page: () => const AddNewBankView(),
       binding: WithdrawBinding(),
+      customTransition: SlideUpSheetTransition(),
+      transitionDuration: AppTransitionDurations.slideUpSheet,
     ),
   ];
 }

@@ -322,8 +322,8 @@ class DashboardController extends GetxController {
             return;
           }
 
-          // Check if within 10 meters radius
-          bool isWithinRadius = distance <= 10.0;
+          // Check if within 100 meters radius
+          bool isWithinRadius = distance <= 100.0;
 
           // Clear loading state after a small delay to allow current operations to complete
           await Future.delayed(const Duration(milliseconds: 50));
@@ -336,7 +336,7 @@ class DashboardController extends GetxController {
             // Show toast message to go near the billboard
             Get.snackbar(
               'Location Required',
-              'Please go within 10 meters of the billboard to submit this task',
+              'Please go within 100 meters of the billboard to submit this task',
               snackPosition: SnackPosition.BOTTOM,
               backgroundColor: AppColors.error,
               colorText: Colors.white,
@@ -396,6 +396,7 @@ class DashboardController extends GetxController {
   }
 
   Future<void> logout() async {
+    await ApiService.logout(); // blacklist the refresh token on the server first
     await StorageService.clearAll();
     Get.offAllNamed(AppRoutes.login);
   }

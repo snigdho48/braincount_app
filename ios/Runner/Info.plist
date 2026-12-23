@@ -49,11 +49,11 @@
 		<false/>
 		<key>UIBackgroundModes</key>
 		<array>
-		<string>location</string>
+			<string>location</string>
 		</array>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>This app needs your location to verify you are near the billboard before submitting tasks.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>This app needs your location to verify you are near the billboard before submitting tasks.</string>
+		<key>NSLocationWhenInUseUsageDescription</key>
+		<string>This app needs your location to verify you are near the billboard before submitting tasks.</string>
+		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+		<string>This app needs your location to verify you are near the billboard before submitting tasks.</string>
 	</dict>
 </plist>

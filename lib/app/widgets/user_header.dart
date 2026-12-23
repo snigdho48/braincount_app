@@ -4,11 +4,12 @@ import 'dart:convert';
 import '../data/services/storage_service.dart';
 import '../data/services/theme_service.dart';
 import '../core/theme/app_colors.dart';
+import '../data/models/user_model.dart';
 
 /// Reusable User Header Widget
 /// Displays user avatar, name, ID, and theme toggle
 /// Used across multiple screens (Dashboard, Withdraw, Balance History, etc.)
-class UserHeader extends StatelessWidget {
+class UserHeader extends StatefulWidget {
   final double scale;
   final bool showThemeToggle;
 
@@ -19,9 +20,19 @@ class UserHeader extends StatelessWidget {
   });
 
   @override
+  State<UserHeader> createState() => _UserHeaderState();
+}
+
+class _UserHeaderState extends State<UserHeader> {
+  /// Single load per widget instance — avoids re-running [StorageService.getUser]
+  /// on every rebuild (which caused repeated work and jank).
+  late final Future<UserModel?> _userFuture = StorageService.getUser();
+
+  @override
   Widget build(BuildContext context) {
-    return FutureBuilder(
-      future: StorageService.getUser(),
+    final scale = widget.scale;
+    return FutureBuilder<UserModel?>(
+      future: _userFuture,
       builder: (context, snapshot) {
         final user = snapshot.data;
         // Show name if exists, else show username, else fallback
@@ -30,8 +41,6 @@ class UserHeader extends StatelessWidget {
             : (user?.username != null && user!.username!.isNotEmpty
                 ? user.username!
                 : 'NAFSIN RAHMAN');
-        final userId = user?.id.toString() ?? '34874';
-
         return Container(
           padding: EdgeInsets.symmetric(
             horizontal: 16 * scale,
@@ -127,7 +136,7 @@ class UserHeader extends StatelessWidget {
               ),
               
               // Theme Toggle Switch
-              if (showThemeToggle)
+              if (widget.showThemeToggle)
                 Obx(() {
                   final themeService = Get.find<ThemeService>();
                   final isDark = themeService.isDarkMode.value;
@@ -265,4 +274,5 @@ class UserHeader extends StatelessWidget {
     );
   }
 }
+
 

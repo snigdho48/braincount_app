@@ -30,18 +30,6 @@ class LoginView extends GetView<LoginController> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Back button
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: IconButton(
-                      icon: Icon(
-                        Icons.arrow_back_ios,
-                        color: AppColors.primaryText,
-                        size: Responsive.iconSize,
-                      ),
-                      onPressed: () => Get.back(),
-                    ),
-                  ),
                   SizedBox(height: Responsive.lgVertical),
                   // Logo (Favicon)
                   Center(
